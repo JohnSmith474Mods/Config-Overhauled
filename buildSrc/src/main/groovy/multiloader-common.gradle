@@ -84,8 +84,10 @@ processResources {
             'neoforge_loader_version_range' : neoforge_loader_version_range
     ]
 
-    var jsonExpandProps = expandProps.collectEntries {
-        key, value -> [(key): value instanceof String ? value.replace("\n", "\\\\n") : value]
+    var jsonExpandProps = expandProps.collectEntries { key, value ->
+        [(key): value instanceof String
+                ? value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r\n", "\\n").replace("\n", "\\n")
+                : value]
     }
 
     filesMatching(['META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {

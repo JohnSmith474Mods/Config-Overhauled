@@ -9,10 +9,9 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.serialization.JavaOps;
 
-import johnsmith.configoverhauled.api.Category;
-import johnsmith.configoverhauled.api.ConfigManager;
-import johnsmith.configoverhauled.api.Group;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.ConfigContainer;
+import johnsmith.configoverhauled.api.core.ConfigManager;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.data.ConfigScope;
 import johnsmith.configoverhauled.api.registry.ConfigRegistry;
 import johnsmith.configoverhauled.impl.core.state.DefaultProperty;
@@ -102,52 +101,37 @@ public class ConfigDumpCommand extends AbstractDataGenCommand {
     }
 
     private static boolean hasPropertiesInScope(ConfigManager manager, ConfigScope targetScope) {
-        for (Category category : manager.getCategories()) {
-            List<Group> groups = manager.getGroupsIn(category);
-            if (groups == null) continue;
-            for (Group group : groups) {
-                List<Property<?>> properties = manager.getPropertiesIn(group);
-                if (properties == null) continue;
-                for (Property<?> property : properties) {
-                    if (property.scope() == targetScope) {
-                        return true;
-                    }
-                }
+        for (ConfigContainer container : manager.getConfigs()) {
+            if (container.hasPropertiesInScope(targetScope)) {
+                return true;
             }
         }
         return false;
     }
 
     private static void writeTomlFile(ConfigManager manager, ConfigScope targetScope, Path outPath) {
+        boolean includeConfigPrefix = manager.hasSubConfigs();
         try (CommentedFileConfig fileConfig = CommentedFileConfig.builder(outPath).build()) {
-            for (Category category : manager.getCategories()) {
-                List<Group> groups = manager.getGroupsIn(category);
-                if (groups == null) continue;
-
-                for (Group group : groups) {
-                    List<Property<?>> properties = manager.getPropertiesIn(group);
-                    if (properties == null) continue;
-
-                    for (Property<?> property : properties) {
-                        if (property.scope() != targetScope) continue;
-                        writePropertyToToml(property, fileConfig);
-                    }
-                }
+            for (Property<?> property : manager.getAllProperties()) {
+                if (property.scope() != targetScope) continue;
+                writePropertyToToml(property, fileConfig, includeConfigPrefix);
             }
             fileConfig.save();
         }
     }
 
-    private static <T> void writePropertyToToml(Property<T> property, CommentedConfig config) {
-        property.save(config);
-        String path = property.getUniqueId();
-        String comment = config.getComment(path);
+    private static <T> void writePropertyToToml(Property<T> property, CommentedConfig config, boolean includeConfigPrefix) {
+        CommentedConfig temp = CommentedConfig.inMemory();
+        property.save(temp);
+        String comment = temp.getComment(property.configPath());
+        String targetPath = includeConfigPrefix ? property.getUniqueId() : property.configPath();
+
         property.codec().encodeStart(JavaOps.INSTANCE, property.get())
                 .result()
                 .ifPresent(serialized -> {
-                    config.set(path, serialized);
+                    config.set(targetPath, johnsmith.configoverhauled.api.core.property.AbstractProperty.toNightConfigValue(serialized, config));
                     if (comment != null) {
-                        config.setComment(path, comment);
+                        config.setComment(targetPath, comment);
                     }
                 });
     }
@@ -156,37 +140,28 @@ public class ConfigDumpCommand extends AbstractDataGenCommand {
         JsonObject modObject = new JsonObject();
         JsonArray scopeArray = new JsonArray();
 
-        for (Category category : manager.getCategories()) {
-            List<Group> groups = manager.getGroupsIn(category);
-            if (groups == null) continue;
+        for (Property<?> property : manager.getAllProperties()) {
+            if (property.scope() != targetScope) continue;
 
-            for (Group group : groups) {
-                List<Property<?>> properties = manager.getPropertiesIn(group);
-                if (properties == null) continue;
+            JsonObject propObject = new JsonObject();
 
-                for (Property<?> property : properties) {
-                    if (property.scope() != targetScope) continue;
+            JsonObject configObject = new JsonObject();
+            configObject.addProperty("mod_id", modId);
+            configObject.addProperty("config_id", property.container().id());
+            configObject.addProperty("category", property.parentGroup().category().id());
+            configObject.addProperty("group", property.parentGroup().groupPath());
+            configObject.addProperty("property", property.resourceName());
 
-                    JsonObject propObject = new JsonObject();
+            propObject.add("config", configObject);
+            addValue(propObject, "value", property.get());
+            addValue(propObject, "default_value", property.defaultValue());
 
-                    JsonObject configObject = new JsonObject();
-                    configObject.addProperty("mod_id", modId);
-                    configObject.addProperty("category", category.id());
-                    configObject.addProperty("group", group.id());
-                    configObject.addProperty("property", property.resourceName());
-
-                    propObject.add("config", configObject);
-                    addValue(propObject, "value", property.get());
-                    addValue(propObject, "default_value", property.defaultValue());
-
-                    if (property instanceof DefaultProperty.Bounded<?> bounded) {
-                        addValue(propObject, "min", bounded.lowerBound);
-                        addValue(propObject, "max", bounded.upperBound);
-                    }
-
-                    scopeArray.add(propObject);
-                }
+            if (property instanceof DefaultProperty.Bounded<?> bounded) {
+                addValue(propObject, "min", bounded.lowerBound());
+                addValue(propObject, "max", bounded.upperBound());
             }
+
+            scopeArray.add(propObject);
         }
 
         if (!scopeArray.isEmpty()) {

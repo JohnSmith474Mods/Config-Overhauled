@@ -1,10 +1,10 @@
 package johnsmith.configoverhauled.impl.client.gui.screen.component;
 
-import johnsmith.configoverhauled.api.Category;
-import johnsmith.configoverhauled.api.ConfigManager;
-import johnsmith.configoverhauled.api.Group;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.Category;
+import johnsmith.configoverhauled.api.core.Group;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.data.ConfigScope;
+import johnsmith.configoverhauled.impl.client.gui.ConfigTranslationHelper;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -66,6 +66,7 @@ public class SearchSuggestionPopup {
     private int activeTokenEnd = 0;
 
     private boolean dismissed = false;
+    private boolean userEngaged = false;
     private boolean wasFocused = false;
     private String lastText = "";
     private int lastCursor = -1;
@@ -87,15 +88,28 @@ public class SearchSuggestionPopup {
 
     public void onSearchTextChanged() {
         this.dismissed = false;
+        this.userEngaged = !this.searchBox.getValue().isBlank();
         this.refreshSuggestions();
     }
 
     public void onTabChanged() {
+        this.userEngaged = false;
         this.refreshSuggestions();
     }
 
     public boolean isVisible() {
         return this.searchBox.isFocused() && !this.dismissed && !this.suggestions.isEmpty();
+    }
+
+    public @org.jetbrains.annotations.Nullable Component getSelectedSuggestionNarration() {
+        if (!this.isVisible() || this.selectedIndex < 0 || this.selectedIndex >= this.suggestions.size()) {
+            return null;
+        }
+        Suggestion s = this.suggestions.get(this.selectedIndex);
+        if (s.hint() != null && !s.hint().isBlank()) {
+            return Component.translatable("config_overhauled.narration.suggestion_with_desc", s.display(), s.hint());
+        }
+        return Component.translatable("config_overhauled.narration.suggestion", s.display());
     }
 
     public boolean isMouseOver(double mouseX, double mouseY) {
@@ -117,17 +131,25 @@ public class SearchSuggestionPopup {
 
         int key = event.key();
         int mods = event.modifiers();
+        boolean shift = (mods & GLFW.GLFW_MOD_SHIFT) != 0;
         boolean numLockOff = (mods & GLFW.GLFW_MOD_NUM_LOCK) == 0;
 
+        // Shift+Tab always navigates backwards out of the search box
+        if (key == GLFW.GLFW_KEY_TAB && shift) {
+            this.dismissed = true;
+            this.userEngaged = false;
+            return false;
+        }
+
         if (!this.isVisible()) {
-            // Allow reopening dismissed suggestions with Up/Down or Tab while focused
+            // Allow reopening dismissed suggestions with Up/Down while focused; Tab passes through to screen navigation
             if (this.dismissed && !this.suggestions.isEmpty()
-                    && (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_TAB
-                    || (numLockOff && (key == GLFW.GLFW_KEY_KP_8 || key == GLFW.GLFW_KEY_KP_2 || key == GLFW.GLFW_KEY_KP_6)))) {
+                    && (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN
+                    || (numLockOff && (key == GLFW.GLFW_KEY_KP_8 || key == GLFW.GLFW_KEY_KP_2)))) {
                 this.dismissed = false;
+                this.userEngaged = true;
                 if (key == GLFW.GLFW_KEY_KP_8) this.suppressNextChar('8');
                 else if (key == GLFW.GLFW_KEY_KP_2) this.suppressNextChar('2');
-                else if (key == GLFW.GLFW_KEY_KP_6) this.suppressNextChar('6');
                 return true;
             }
             return false;
@@ -135,6 +157,7 @@ public class SearchSuggestionPopup {
 
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             this.dismissed = true;
+            this.userEngaged = false;
             return true;
         }
 
@@ -142,6 +165,7 @@ public class SearchSuggestionPopup {
             if (key == GLFW.GLFW_KEY_KP_8) {
                 this.suppressNextChar('8');
             }
+            this.userEngaged = true;
             this.moveSelection(-1);
             return true;
         }
@@ -150,11 +174,15 @@ public class SearchSuggestionPopup {
             if (key == GLFW.GLFW_KEY_KP_2) {
                 this.suppressNextChar('2');
             }
+            this.userEngaged = true;
             this.moveSelection(1);
             return true;
         }
 
-        boolean acceptKey = key == GLFW.GLFW_KEY_TAB
+        boolean hasActiveToken = this.activeTokenEnd > this.activeTokenStart;
+        boolean canTabAccept = this.userEngaged || hasActiveToken;
+        boolean acceptKey = (key == GLFW.GLFW_KEY_TAB && canTabAccept)
+                || ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) && canTabAccept)
                 || (key == GLFW.GLFW_KEY_KP_6 && numLockOff)
                 || (key == GLFW.GLFW_KEY_RIGHT && this.searchBox.getCursorPosition() >= this.activeTokenEnd);
 
@@ -303,11 +331,13 @@ public class SearchSuggestionPopup {
 
         if (focused && !this.wasFocused) {
             this.dismissed = false;
+            this.userEngaged = false;
             this.refreshSuggestions();
         } else if (focused && (!text.equals(this.lastText) || cursor != this.lastCursor)) {
             this.refreshSuggestions();
         } else if (!focused && this.wasFocused) {
             this.dismissed = false;
+            this.userEngaged = false;
         }
 
         this.wasFocused = focused;
@@ -359,6 +389,7 @@ public class SearchSuggestionPopup {
         this.searchBox.setHighlightPos(newCursor);
         this.dismissed = false;
         this.refreshSuggestions();
+        this.userEngaged = replacement.endsWith(":");
     }
 
     private int getRowIndexAt(double mouseY) {
@@ -486,45 +517,64 @@ public class SearchSuggestionPopup {
         if (list == null) return;
 
         Category category = list.getCategory();
-        ConfigManager manager = list.getManager();
         boolean isIngame = this.minecraft.player != null;
-
-        List<Group> groups = manager.getGroupsIn(category);
-        if (groups == null) return;
 
         List<Suggestion> startsWithMatches = new ArrayList<>();
         List<Suggestion> containsMatches = new ArrayList<>();
 
-        for (Group group : groups) {
-            List<Property<?>> properties = manager.getPropertiesIn(group);
-            if (properties == null) continue;
-
-            boolean hasVisibleMatch = false;
-            for (Property<?> property : properties) {
-                if (property.scope() == ConfigScope.LEVEL && !isIngame) continue;
-                if (otherQuery.matches(group, property)) {
-                    hasVisibleMatch = true;
-                    break;
-                }
-            }
-            if (!hasVisibleMatch) continue;
-
-            String groupId = group.id();
-            String translated = Component.translatable(group.translationKey()).getString();
-            String lowerId = groupId.toLowerCase(Locale.ROOT);
-            String lowerTranslated = translated.toLowerCase(Locale.ROOT);
-
-            if (typedValue.isEmpty() || lowerId.startsWith(typedValue) || lowerTranslated.startsWith(typedValue)) {
-                String token = "#group:" + groupId;
-                startsWithMatches.add(new Suggestion(token, token + " ", translated));
-            } else if (lowerId.contains(typedValue) || lowerTranslated.contains(typedValue)) {
-                String token = "#group:" + groupId;
-                containsMatches.add(new Suggestion(token, token + " ", translated));
-            }
+        for (Group group : category.groups()) {
+            collectGroupSuggestionsRecursive(group, typedValue, otherQuery, isIngame, startsWithMatches, containsMatches);
         }
 
         this.suggestions.addAll(startsWithMatches);
         this.suggestions.addAll(containsMatches);
+    }
+
+    private void collectGroupSuggestionsRecursive(
+            Group group,
+            String typedValue,
+            ConfigSearchQuery otherQuery,
+            boolean isIngame,
+            List<Suggestion> startsWithMatches,
+            List<Suggestion> containsMatches
+    ) {
+        if (hasVisibleMatchInSubtree(group, otherQuery, isIngame)) {
+            String groupPath = group.groupPath();
+            String translated = ConfigTranslationHelper.translateGroup(group).getString();
+            String lowerPath = groupPath.toLowerCase(Locale.ROOT);
+            String lowerId = group.id().toLowerCase(Locale.ROOT);
+            String lowerTranslated = translated.toLowerCase(Locale.ROOT);
+
+            if (typedValue.isEmpty()
+                    || lowerPath.startsWith(typedValue)
+                    || lowerId.startsWith(typedValue)
+                    || lowerTranslated.startsWith(typedValue)) {
+                String token = "#group:" + groupPath;
+                startsWithMatches.add(new Suggestion(token, token + " ", translated));
+            } else if (lowerPath.contains(typedValue) || lowerTranslated.contains(typedValue)) {
+                String token = "#group:" + groupPath;
+                containsMatches.add(new Suggestion(token, token + " ", translated));
+            }
+        }
+
+        for (Group subGroup : group.subGroups()) {
+            collectGroupSuggestionsRecursive(subGroup, typedValue, otherQuery, isIngame, startsWithMatches, containsMatches);
+        }
+    }
+
+    private boolean hasVisibleMatchInSubtree(Group group, ConfigSearchQuery otherQuery, boolean isIngame) {
+        for (Property<?> property : group.properties()) {
+            if (property.scope() == ConfigScope.LEVEL && !isIngame) continue;
+            if (otherQuery.matches(group, property)) {
+                return true;
+            }
+        }
+        for (Group subGroup : group.subGroups()) {
+            if (hasVisibleMatchInSubtree(subGroup, otherQuery, isIngame)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void populateIdSuggestions(String typedValue, ConfigSearchQuery otherQuery) {
@@ -536,7 +586,7 @@ public class SearchSuggestionPopup {
             String resourceName = property.resourceName();
             String lowerName = resourceName.toLowerCase(Locale.ROOT);
             String lowerUnique = property.getUniqueId().toLowerCase(Locale.ROOT);
-            String translated = Component.translatable(property.translationKey()).getString();
+            String translated = ConfigTranslationHelper.translateProperty(property).getString();
 
             if (typedValue.isEmpty() || lowerName.startsWith(typedValue)) {
                 String token = "#id:" + resourceName;
@@ -560,7 +610,7 @@ public class SearchSuggestionPopup {
             String translationKey = property.translationKey();
             String lowerKey = translationKey.toLowerCase(Locale.ROOT);
             String lowerResource = property.resourceName().toLowerCase(Locale.ROOT);
-            String translated = Component.translatable(translationKey).getString();
+            String translated = ConfigTranslationHelper.translateProperty(property).getString();
 
             if (typedValue.isEmpty() || lowerKey.startsWith(typedValue) || lowerResource.startsWith(typedValue)) {
                 String token = "#key:" + translationKey;
@@ -581,8 +631,8 @@ public class SearchSuggestionPopup {
         Language language = Language.getInstance();
 
         for (Property<?> property : properties) {
-            collectWords(Component.translatable(property.translationKey()).getString(), uniqueWords);
-            String descKey = property.descriptionTranslationKey();
+            collectWords(ConfigTranslationHelper.translateProperty(property).getString(), uniqueWords);
+            String descKey = ConfigTranslationHelper.resolvePropertyDescriptionKey(property);
             if (language.has(descKey)) {
                 collectWords(Component.translatable(descKey).getString(), uniqueWords);
             }
@@ -619,7 +669,7 @@ public class SearchSuggestionPopup {
         Set<String> seen = new LinkedHashSet<>();
 
         for (Property<?> property : properties) {
-            String translated = Component.translatable(property.translationKey()).getString();
+            String translated = ConfigTranslationHelper.translateProperty(property).getString();
             String lowerTranslated = translated.toLowerCase(Locale.ROOT);
             String lowerResource = property.resourceName().toLowerCase(Locale.ROOT);
 
@@ -630,7 +680,7 @@ public class SearchSuggestionPopup {
             String replacement = translated.indexOf(' ') >= 0
                     ? "\"" + translated + "\" "
                     : translated + " ";
-            String groupHint = Component.translatable(property.parentGroup().translationKey()).getString();
+            String groupHint = ConfigTranslationHelper.translateGroup(property.parentGroup()).getString();
 
             if (lowerTranslated.startsWith(lowerPlain) || lowerResource.startsWith(lowerPlain)) {
                 startsWithMatches.add(new Suggestion(translated, replacement, groupHint));
@@ -649,23 +699,29 @@ public class SearchSuggestionPopup {
         if (list == null) return result;
 
         Category category = list.getCategory();
-        ConfigManager manager = list.getManager();
         boolean isIngame = this.minecraft.player != null;
 
-        List<Group> groups = manager.getGroupsIn(category);
-        if (groups == null) return result;
-
-        for (Group group : groups) {
-            List<Property<?>> properties = manager.getPropertiesIn(group);
-            if (properties == null) continue;
-            for (Property<?> property : properties) {
-                if (property.scope() == ConfigScope.LEVEL && !isIngame) continue;
-                if (otherQuery.matches(group, property)) {
-                    result.add(property);
-                }
-            }
+        for (Group group : category.groups()) {
+            collectVisibleMatchingPropertiesRecursive(group, otherQuery, isIngame, result);
         }
         return result;
+    }
+
+    private void collectVisibleMatchingPropertiesRecursive(
+            Group group,
+            ConfigSearchQuery otherQuery,
+            boolean isIngame,
+            List<Property<?>> out
+    ) {
+        for (Property<?> property : group.properties()) {
+            if (property.scope() == ConfigScope.LEVEL && !isIngame) continue;
+            if (otherQuery.matches(group, property)) {
+                out.add(property);
+            }
+        }
+        for (Group subGroup : group.subGroups()) {
+            collectVisibleMatchingPropertiesRecursive(subGroup, otherQuery, isIngame, out);
+        }
     }
 
     private static void collectWords(String text, Set<String> out) {

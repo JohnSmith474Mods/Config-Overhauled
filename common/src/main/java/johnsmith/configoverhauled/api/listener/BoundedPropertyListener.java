@@ -1,6 +1,6 @@
 package johnsmith.configoverhauled.api.listener;
 
-import johnsmith.configoverhauled.api.ConfigManager;
+import johnsmith.configoverhauled.api.core.ConfigManager;
 import johnsmith.configoverhauled.api.data.ConfigDescription;
 import johnsmith.configoverhauled.api.registry.ConfigRegistry;
 import johnsmith.configoverhauled.api.registry.DynamicPropertyTypeRegistry;

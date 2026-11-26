@@ -1,6 +1,6 @@
 package johnsmith.configoverhauled.api.factory;
 
-import johnsmith.configoverhauled.api.ConfigManager;
+import johnsmith.configoverhauled.api.core.ConfigManager;
 
 /**
  * Service provider interface for initializing the platform-specific configuration environment.

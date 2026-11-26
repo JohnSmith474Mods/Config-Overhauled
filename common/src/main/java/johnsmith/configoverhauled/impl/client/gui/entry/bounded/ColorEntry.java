@@ -2,18 +2,21 @@ package johnsmith.configoverhauled.impl.client.gui.entry.bounded;
 
 import com.google.common.collect.ImmutableList;
 
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
 import johnsmith.configoverhauled.impl.client.gui.popup.ColorPickerPopup;
 import johnsmith.configoverhauled.impl.core.state.DefaultProperty;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -23,6 +26,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import org.lwjgl.glfw.GLFW;
 
@@ -109,8 +113,9 @@ public abstract class ColorEntry<P extends Property<Integer>> extends BoundedEnt
 
     @Override
     protected Boolean isWithinBounds(Integer value) {
-        return Integer.compareUnsigned(value, this.getBounds().lowerBound) >= 0 &&
-                Integer.compareUnsigned(value, this.getBounds().upperBound) <= 0;
+        DefaultProperty.Bounded<Integer> bounds = this.getBounds();
+        return Integer.compareUnsigned(value, bounds.lowerBound()) >= 0 &&
+                Integer.compareUnsigned(value, bounds.upperBound()) <= 0;
     }
 
     protected void enforceHexFormatting() {
@@ -267,11 +272,16 @@ public abstract class ColorEntry<P extends Property<Integer>> extends BoundedEnt
 
         boolean overResetButton = mouseX >= this.resetButton.getX() && mouseX < this.resetButton.getX() + this.resetButton.getWidth() &&
                 mouseY >= this.resetButton.getY() && mouseY < this.resetButton.getY() + this.resetButton.getHeight();
+        boolean overRevertButton = this.isStaged()
+                && mouseX >= this.revertButton.getX() && mouseX < this.revertButton.getX() + this.revertButton.getWidth()
+                && mouseY >= this.revertButton.getY() && mouseY < this.revertButton.getY() + this.revertButton.getHeight();
 
         int nextColor = baseColor;
 
         if (overResetButton) {
             nextColor = this.getPreviewColor(this.property.defaultValue());
+        } else if (overRevertButton) {
+            nextColor = this.getPreviewColor(johnsmith.configoverhauled.api.core.ConfigEditSession.readCommitted(this.property));
         } else {
             try {
                 String input = this.widget.getValue();
@@ -299,13 +309,19 @@ public abstract class ColorEntry<P extends Property<Integer>> extends BoundedEnt
     }
 
     @Override
+    protected String formatTooltipValue(Integer value) {
+        return String.format(this.getHexFormatString(), value);
+    }
+
+    @Override
     protected Component getCurrentValueTooltipText() {
         return Component.translatable("config_overhauled.word.value").append(Component.literal(String.format(": " + this.getHexFormatString(), this.property.get())));
     }
 
     @Override
     protected Component getBoundsTooltipText() {
-        return Component.translatable("config_overhauled.word.range").append(Component.literal(String.format(": [ " + this.getHexFormatString() + " - " + this.getHexFormatString() + " ]", this.getBounds().lowerBound, this.getBounds().upperBound)));
+        DefaultProperty.Bounded<Integer> bounds = this.getBounds();
+        return Component.translatable("config_overhauled.word.range").append(Component.literal(String.format(": [ " + this.getHexFormatString() + " - " + this.getHexFormatString() + " ]", bounds.lowerBound(), bounds.upperBound())));
     }
 
     @Override
@@ -316,7 +332,7 @@ public abstract class ColorEntry<P extends Property<Integer>> extends BoundedEnt
     @Override
     protected int getMaxLabelWidth(int widgetX) {
         int boxSize = 20;
-        int padding = 5;
+        int padding = 4;
         return widgetX - padding - boxSize - this.getX() - 5;
     }
 
@@ -325,7 +341,7 @@ public abstract class ColorEntry<P extends Property<Integer>> extends BoundedEnt
         super.extractContent(guiGraphicsExtractor, mouseX, mouseY, isHovering, partialTick);
 
         int boxSize = 20;
-        int padding = 5;
+        int padding = 4;
         int boxX = this.widget.getX() - padding - boxSize;
         int boxY = this.widget.getY();
 
@@ -349,12 +365,12 @@ public abstract class ColorEntry<P extends Property<Integer>> extends BoundedEnt
 
     @Override
     public @NotNull List<? extends GuiEventListener> children() {
-        return ImmutableList.of(this.swatchButton, this.widget, this.resetButton);
+        return ImmutableList.of(this.swatchButton, this.widget, this.revertButton, this.resetButton);
     }
 
     @Override
     public @NotNull List<? extends NarratableEntry> narratables() {
-        return ImmutableList.of(this.swatchButton, this.widget, this.resetButton);
+        return ImmutableList.of(this.swatchButton, this.widgetNarrator, this.revertButton, this.resetButton);
     }
 
     private final class ColorSwatchButton implements GuiEventListener, NarratableEntry {
@@ -409,6 +425,16 @@ public abstract class ColorEntry<P extends Property<Integer>> extends BoundedEnt
         }
 
         @Override
+        public @Nullable ComponentPath nextFocusPath(@NotNull FocusNavigationEvent event) {
+            return !this.focused ? ComponentPath.leaf(this) : null;
+        }
+
+        @Override
+        public @NotNull ScreenRectangle getRectangle() {
+            return new ScreenRectangle(this.x, this.y, this.width, this.height);
+        }
+
+        @Override
         public @NotNull NarrationPriority narrationPriority() {
             if (this.focused) {
                 return NarrationPriority.FOCUSED;
@@ -418,9 +444,18 @@ public abstract class ColorEntry<P extends Property<Integer>> extends BoundedEnt
 
         @Override
         public void updateNarration(@NotNull NarrationElementOutput output) {
-            output.add(NarratedElementType.TITLE, Component.translatable(ColorEntry.this.isLocked
+            Component action = Component.translatable(ColorEntry.this.isLocked
                     ? "config_overhauled.popup.color.inspect_picker"
-                    : "config_overhauled.popup.color.open_picker"));
+                    : "config_overhauled.popup.color.open_picker");
+            String hex = String.format(ColorEntry.this.getHexFormatString(), ColorEntry.this.property.get());
+            output.add(
+                    NarratedElementType.TITLE,
+                    Component.translatable("config_overhauled.narration.color_swatch", ColorEntry.this.labelComponent, action, hex)
+            );
+            Component hint = ColorEntry.this.buildPropertyHintNarration();
+            if (hint != null) {
+                output.add(NarratedElementType.HINT, hint);
+            }
         }
     }
 }

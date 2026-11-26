@@ -1,6 +1,7 @@
 package johnsmith.configoverhauled.api.client.gui.popup;
 
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.property.Property;
+import johnsmith.configoverhauled.api.client.gui.ConfigTextResolver;
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
 import johnsmith.configoverhauled.api.data.ConfigScope;
 
@@ -11,10 +12,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.locale.Language;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
@@ -97,7 +102,7 @@ public abstract class AbstractConfigPopup<T> implements ConfigPopup {
                 parentScreen,
                 minecraft,
                 property,
-                Component.translatable(property.translationKey()),
+                ConfigTextResolver.resolvePropertyLabel(property),
                 resolveDescription(property),
                 isLocked,
                 onApply
@@ -138,11 +143,7 @@ public abstract class AbstractConfigPopup<T> implements ConfigPopup {
     }
 
     private static @Nullable Component resolveDescription(Property<?> property) {
-        String key = property.descriptionTranslationKey();
-        if (Language.getInstance().has(key)) {
-            return Component.translatable(key);
-        }
-        return null;
+        return ConfigTextResolver.resolvePropertyDescription(property).orElse(null);
     }
 
     protected int getPreferredWidth() {
@@ -214,16 +215,26 @@ public abstract class AbstractConfigPopup<T> implements ConfigPopup {
             this.fullDescriptionLines = this.font.split(this.description, innerWidth);
             int maxLines = Math.max(0, this.getMaxDescriptionLines());
             int shownCount = Math.min(this.fullDescriptionLines.size(), maxLines);
-            this.visibleDescriptionLines = shownCount > 0
-                    ? this.fullDescriptionLines.subList(0, shownCount)
-                    : List.of();
             this.descriptionTruncated = this.fullDescriptionLines.size() > shownCount;
-
             if (shownCount > 0) {
+                List<FormattedCharSequence> lines = new ArrayList<>(this.fullDescriptionLines.subList(0, shownCount));
+                if (this.descriptionTruncated) {
+                    StringBuilder lastLine = new StringBuilder();
+                    lines.get(shownCount - 1).accept((index, style, codePoint) -> {
+                        lastLine.appendCodePoint(codePoint);
+                        return true;
+                    });
+                    String ellipsis = "...";
+                    int ellipsisWidth = this.font.width(ellipsis);
+                    String trimmed = this.font.plainSubstrByWidth(lastLine.toString().stripTrailing(), Math.max(0, innerWidth - ellipsisWidth)).stripTrailing();
+                    lines.set(shownCount - 1, Component.literal(trimmed + ellipsis).getVisualOrderText());
+                }
+                this.visibleDescriptionLines = lines;
                 int descHeight = shownCount * (this.font.lineHeight + 1);
                 this.descriptionBottom = this.descriptionTop + descHeight;
                 computedHeader = (this.descriptionBottom - this.frameTop) + 7;
             } else {
+                this.visibleDescriptionLines = List.of();
                 this.descriptionBottom = this.descriptionTop;
             }
         } else {
@@ -429,6 +440,42 @@ public abstract class AbstractConfigPopup<T> implements ConfigPopup {
         this.focused = listener;
         if (this.focused != null) {
             this.focused.setFocused(true);
+        }
+        if (this.parentScreen instanceof Screen screen) {
+            screen.triggerImmediateNarration(true);
+        }
+    }
+
+    protected @Nullable Component getPopupNarrationBody() {
+        return this.description;
+    }
+
+    @Override
+    public void updateNarration(NarrationElementOutput output) {
+        List<Component> headerParts = new ArrayList<>();
+        headerParts.add(Component.translatable("config_overhauled.narration.popup_dialog", this.title));
+        if (this.isLocked) {
+            headerParts.add(Component.translatable("config_overhauled.config.locked"));
+        }
+        Component body = this.getPopupNarrationBody();
+        if (body != null) {
+            headerParts.add(body);
+        }
+        output.add(NarratedElementType.TITLE, CommonComponents.joinForNarration(headerParts.toArray(Component[]::new)));
+
+        NarratableEntry best = null;
+        NarratableEntry.NarrationPriority bestPriority = NarratableEntry.NarrationPriority.NONE;
+        for (GuiEventListener child : this.children) {
+            if (child instanceof NarratableEntry narratable && narratable.isActive()) {
+                NarratableEntry.NarrationPriority priority = narratable.narrationPriority();
+                if (priority.compareTo(bestPriority) > 0) {
+                    bestPriority = priority;
+                    best = narratable;
+                }
+            }
+        }
+        if (best != null) {
+            best.updateNarration(output.nest());
         }
     }
 
@@ -706,5 +753,23 @@ public abstract class AbstractConfigPopup<T> implements ConfigPopup {
         guiGraphics.enableScissor(minX, minY, maxX, maxY);
         guiGraphics.text(font, text, minX - (int) offset, textY, color, true);
         guiGraphics.disableScissor();
+    }
+
+    /**
+     * Truncates {@code text} to fit within {@code maxWidth} pixels, appending {@code "..."} when clipped.
+     */
+    protected String trimToWidth(String text, int maxWidth) {
+        if (text == null || text.isEmpty() || maxWidth <= 0) {
+            return "";
+        }
+        if (this.font.width(text) <= maxWidth) {
+            return text;
+        }
+        String ellipsis = "...";
+        int ellipsisWidth = this.font.width(ellipsis);
+        if (maxWidth <= ellipsisWidth) {
+            return this.font.plainSubstrByWidth(text, maxWidth);
+        }
+        return this.font.plainSubstrByWidth(text, maxWidth - ellipsisWidth).stripTrailing() + ellipsis;
     }
 }

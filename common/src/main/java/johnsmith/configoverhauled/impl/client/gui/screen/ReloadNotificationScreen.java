@@ -17,6 +17,11 @@ public class ReloadNotificationScreen extends Screen {
     }
 
     @Override
+    public Component getNarrationMessage() {
+        return CommonComponents.joinForNarration(super.getNarrationMessage(), this.message);
+    }
+
+    @Override
     protected void init() {
         int buttonWidth = 200;
         int buttonHeight = 20;

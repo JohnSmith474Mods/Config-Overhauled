@@ -1,8 +1,8 @@
 package johnsmith.configoverhauled.network;
 
 import johnsmith.configoverhauled.Constants;
+import johnsmith.configoverhauled.impl.network.common.packet.ConfigBatchUpdateRequestPacket;
 import johnsmith.configoverhauled.impl.network.common.packet.ConfigSyncPacket;
-import johnsmith.configoverhauled.impl.network.common.packet.ConfigUpdateRequestPacket;
 import johnsmith.configoverhauled.impl.network.client.ClientPayloadHandler;
 import johnsmith.configoverhauled.impl.network.server.ServerPayloadHandler;
 
@@ -27,11 +27,11 @@ public class NeoForgeNetworkRegistration {
         );
 
         registrar.playToServer(
-                ConfigUpdateRequestPacket.TYPE,
-                ConfigUpdateRequestPacket.STREAM_CODEC,
+                ConfigBatchUpdateRequestPacket.TYPE,
+                ConfigBatchUpdateRequestPacket.STREAM_CODEC,
                 (payload, context) -> {
                     ServerPlayer player = (ServerPlayer) context.player();
-                    context.enqueueWork(() -> ServerPayloadHandler.handleUpdateRequestPacket(payload, player));
+                    context.enqueueWork(() -> ServerPayloadHandler.handleBatchUpdateRequestPacket(payload, player));
                 }
         );
     }

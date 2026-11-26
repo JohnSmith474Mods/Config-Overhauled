@@ -1,11 +1,12 @@
 package johnsmith.configoverhauled.impl.client.gui.screen.component;
 
-import johnsmith.configoverhauled.api.Category;
-import johnsmith.configoverhauled.api.ConfigManager;
-import johnsmith.configoverhauled.api.Group;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.Category;
+import johnsmith.configoverhauled.api.core.ConfigManager;
+import johnsmith.configoverhauled.api.core.Group;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
 import johnsmith.configoverhauled.api.data.ConfigScope;
+import johnsmith.configoverhauled.impl.client.gui.ConfigTranslationHelper;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -22,12 +23,16 @@ public class ConfigTab implements Tab {
     private final ConfigList list;
 
     public ConfigTab(ConfigScreen screen, Category category, ConfigManager manager) {
-        this.title = Component.translatable(category.translationKey());
+        this(screen, category, manager, ConfigTranslationHelper.translateCategory(category));
+    }
+
+    public ConfigTab(ConfigScreen screen, Category category, ConfigManager manager, Component title) {
+        this.title = title;
         this.list = new ConfigList(screen, Minecraft.getInstance(), category, manager);
     }
 
     public ConfigList getList() {
-        return  this.list;
+        return this.list;
     }
 
     @Override
@@ -52,10 +57,28 @@ public class ConfigTab implements Tab {
     }
 
     public boolean isAvailable() {
+        return isAvailable(this.list.category);
+    }
+
+    public static boolean isAvailable(Category category) {
         boolean isIngame = Minecraft.getInstance().player != null;
-        for (Group group : this.list.manager.getGroupsIn(this.list.category)) {
-            for (Property<?> property : this.list.manager.getPropertiesIn(group)) {
-                if (property.scope() != ConfigScope.LEVEL || isIngame) return true;
+        for (Group group : category.groups()) {
+            if (hasAvailableProperty(group, isIngame)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasAvailableProperty(Group group, boolean isIngame) {
+        for (Property<?> property : group.properties()) {
+            if (property.scope() != ConfigScope.LEVEL || isIngame) {
+                return true;
+            }
+        }
+        for (Group subGroup : group.subGroups()) {
+            if (hasAvailableProperty(subGroup, isIngame)) {
+                return true;
             }
         }
         return false;

@@ -1,6 +1,6 @@
 package johnsmith.configoverhauled.api.registry;
 
-import johnsmith.configoverhauled.api.ConfigManager;
+import johnsmith.configoverhauled.api.core.ConfigManager;
 import johnsmith.configoverhauled.api.factory.ConfigFactory;
 
 import java.util.Collection;

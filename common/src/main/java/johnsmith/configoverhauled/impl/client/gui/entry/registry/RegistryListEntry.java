@@ -1,6 +1,6 @@
 package johnsmith.configoverhauled.impl.client.gui.entry.registry;
 
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
 import johnsmith.configoverhauled.impl.client.gui.entry.AbstractRegistryEntry;
 import johnsmith.configoverhauled.impl.client.gui.screen.RegistryListSelectionScreen;
@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 import java.util.function.Function;
@@ -19,12 +18,13 @@ public class RegistryListEntry<T> extends AbstractRegistryEntry<T, List<T>> {
     }
 
     @Override
-    protected void openSelectionScreen() {
+    protected void openSelectionScreen(List<T> currentValue) {
         this.minecraft.setScreen(new RegistryListSelectionScreen<>(
                 (Screen) this.parentScreen,
-                Component.translatable(this.property.translationKey()),
+                this.labelComponent,
+                this.descriptionComponent,
                 this.registry,
-                this.property.get(),
+                currentValue,
                 this::applySelection,
                 this.iconProvider,
                 this.nameProvider
@@ -33,7 +33,12 @@ public class RegistryListEntry<T> extends AbstractRegistryEntry<T, List<T>> {
 
     @Override
     protected void updateWidgetValue() {
-        this.widget.setMessage(Component.literal(this.property.get().size() + " Elements"));
+        this.widget.setMessage(Component.literal(this.getEffectiveValue().size() + " Elements"));
+    }
+
+    @Override
+    protected String formatTooltipValue(List<T> value) {
+        return (value != null ? value.size() : 0) + " Elements";
     }
 
     @Override

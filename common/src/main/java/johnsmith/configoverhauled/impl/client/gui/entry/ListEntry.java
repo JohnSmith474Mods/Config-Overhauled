@@ -5,7 +5,7 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
 import johnsmith.configoverhauled.impl.client.gui.popup.ListDetailPopup;
 
@@ -33,7 +33,7 @@ public class ListEntry<E> extends AbstractTextEntry<List<E>> {
             try {
                 JsonElement element = JsonParser.parseString(s);
                 DataResult<List<E>> result = this.property.codec().parse(JsonOps.INSTANCE, element);
-                if (result.result().isPresent()) {
+                if (result.result().isPresent() && this.property.isValidValue(result.result().get())) {
                     box.setTextColor(0xFFFFFFFF);
                 } else {
                     box.setTextColor(0xFFFF0000);
@@ -49,7 +49,7 @@ public class ListEntry<E> extends AbstractTextEntry<List<E>> {
         try {
             JsonElement element = JsonParser.parseString(input);
             DataResult<List<E>> result = this.property.codec().parse(JsonOps.INSTANCE, element);
-            result.result().ifPresentOrElse(
+            result.result().filter(this.property::isValidValue).ifPresentOrElse(
                     list -> {
                         this.setValue(list);
                         this.widget.setTextColor(0xFFFFFFFF);

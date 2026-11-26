@@ -2,17 +2,16 @@ package johnsmith.configoverhauled.impl.command;
 
 import com.google.gson.JsonObject;
 
-import johnsmith.configoverhauled.api.Category;
-import johnsmith.configoverhauled.api.ConfigManager;
-import johnsmith.configoverhauled.api.Group;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.Category;
+import johnsmith.configoverhauled.api.core.ConfigContainer;
+import johnsmith.configoverhauled.api.core.ConfigManager;
+import johnsmith.configoverhauled.api.core.Group;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.registry.ConfigRegistry;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-
-import java.util.List;
 
 public class ConfigLangGenCommand extends AbstractDataGenCommand {
 
@@ -38,26 +37,44 @@ public class ConfigLangGenCommand extends AbstractDataGenCommand {
     private static JsonObject buildLangObject(ConfigManager manager, boolean onlyMissingEntries) {
         JsonObject langObject = new JsonObject();
         Language language = Language.getInstance();
+        boolean hasSubConfigs = manager.hasSubConfigs();
 
-        for (Category category : manager.getCategories()) {
-            addIfNeeded(langObject, category.translationKey(), onlyMissingEntries, language);
+        manager.introductionKey().ifPresent(key -> addIfNeeded(langObject, key, onlyMissingEntries, language));
 
-            List<Group> groups = manager.getGroupsIn(category);
-            if (groups == null) continue;
+        for (ConfigContainer container : manager.getConfigs()) {
+            if (container.isEmpty()) continue;
 
-            for (Group group : groups) {
-                addIfNeeded(langObject, group.translationKey(), onlyMissingEntries, language);
+            if (hasSubConfigs) {
+                addIfNeeded(langObject, container.translationKey(), onlyMissingEntries, language);
+            }
+            container.manifestKey().ifPresent(key -> addIfNeeded(langObject, key, onlyMissingEntries, language));
 
-                List<Property<?>> properties = manager.getPropertiesIn(group);
-                if (properties == null) continue;
+            for (Category category : container.getCategories()) {
+                addIfNeeded(langObject, category.translationKey(), onlyMissingEntries, language);
+                category.manifestKey().ifPresent(key -> addIfNeeded(langObject, key, onlyMissingEntries, language));
 
-                for (Property<?> property : properties) {
-                    addIfNeeded(langObject, property.translationKey(), onlyMissingEntries, language);
-                    addIfNeeded(langObject, property.descriptionTranslationKey(), onlyMissingEntries, language);
+                for (Group group : category.groups()) {
+                    collectGroupLang(langObject, group, onlyMissingEntries, language);
                 }
             }
         }
         return langObject;
+    }
+
+    private static void collectGroupLang(JsonObject langObject, Group group, boolean onlyMissingEntries, Language language) {
+        addIfNeeded(langObject, group.translationKey(), onlyMissingEntries, language);
+
+        for (Property<?> property : group.properties()) {
+            if (property.isMirroredIn(group)) {
+                continue;
+            }
+            addIfNeeded(langObject, property.translationKey(), onlyMissingEntries, language);
+            addIfNeeded(langObject, property.descriptionTranslationKey(), onlyMissingEntries, language);
+        }
+
+        for (Group subGroup : group.subGroups()) {
+            collectGroupLang(langObject, subGroup, onlyMissingEntries, language);
+        }
     }
 
     private static void addIfNeeded(JsonObject langObject, String key, boolean onlyMissingEntries, Language language) {
