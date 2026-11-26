@@ -55,7 +55,7 @@ public class NumericDetailPopup<T extends Number & Comparable<T>> extends TextDe
         this.partialPredicate = partialPredicate;
         this.regexFilter = regexFilter;
         this.formatter = formatter;
-        this.hasSlider = hasUsableSliderRange(property.lowerBound, property.upperBound);
+        this.hasSlider = hasUsableSliderRange(property.lowerBound(), property.upperBound());
     }
 
     @Override
@@ -86,13 +86,24 @@ public class NumericDetailPopup<T extends Number & Comparable<T>> extends TextDe
             if (parsed instanceof Double d && !Double.isFinite(d)) {
                 return ValidationResult.error(Component.translatable("config_overhauled.popup.numeric.invalid"));
             }
-            if (parsed.compareTo(this.boundedProperty.lowerBound) < 0
-                    || parsed.compareTo(this.boundedProperty.upperBound) > 0) {
+            T lower = this.boundedProperty.lowerBound();
+            T upper = this.boundedProperty.upperBound();
+            if (parsed.compareTo(lower) < 0 || parsed.compareTo(upper) > 0) {
+                if (lower.compareTo(upper) == 0) {
+                    return ValidationResult.error(Component.translatable(
+                            "config_overhauled.popup.numeric.pinned_value",
+                            this.formatValue(lower)
+                    ));
+                }
                 return ValidationResult.error(Component.translatable(
                         "config_overhauled.popup.numeric.out_of_range",
-                        this.formatValue(this.boundedProperty.lowerBound),
-                        this.formatValue(this.boundedProperty.upperBound)
+                        this.formatValue(lower),
+                        this.formatValue(upper)
                 ));
+            }
+            var customError = this.boundedProperty.validateValue(parsed);
+            if (customError.isPresent()) {
+                return ValidationResult.error(Component.literal(customError.get()));
             }
             return ValidationResult.ok(parsed);
         } catch (NumberFormatException e) {
@@ -101,15 +112,52 @@ public class NumericDetailPopup<T extends Number & Comparable<T>> extends TextDe
     }
 
     @Override
+    protected @Nullable Component getWarningText() {
+        if (!this.boundedProperty.hasConflictingBounds()) {
+            return null;
+        }
+        return Component.translatable(
+                "config_overhauled.popup.numeric.bounds_conflict",
+                this.formatValue(this.boundedProperty.rawLowerBound()),
+                this.formatValue(this.boundedProperty.rawUpperBound()),
+                this.formatValue(this.boundedProperty.lowerBound())
+        );
+    }
+
+    @Override
+    protected Component getDefaultInfoText() {
+        T rawDefault = this.boundedProperty.defaultValue();
+        T effectiveDefault = this.boundedProperty.effectiveDefaultValue();
+        if (this.boundedProperty.hasDynamicBounds() && !java.util.Objects.equals(rawDefault, effectiveDefault)) {
+            return Component.translatable("config_overhauled.word.default")
+                    .append(Component.literal(": " + this.formatValue(effectiveDefault) + " (" + this.formatValue(rawDefault) + ")"));
+        }
+        return super.getDefaultInfoText();
+    }
+
+    @Override
+    protected boolean canResetWorkingValue() {
+        String defaultFormatted = this.formatValue(this.boundedProperty.effectiveDefaultValue());
+        return !java.util.Objects.equals(this.workingText, defaultFormatted);
+    }
+
+    @Override
+    protected void resetWorkingValue() {
+        this.setWorkingText(this.formatValue(this.boundedProperty.effectiveDefaultValue()));
+    }
+
+    @Override
     protected @Nullable Component getRightInfoText() {
-        if (!hasExplicitFiniteBounds(this.boundedProperty.lowerBound, this.boundedProperty.upperBound)) {
+        T lower = this.boundedProperty.lowerBound();
+        T upper = this.boundedProperty.upperBound();
+        if (!hasExplicitFiniteBounds(lower, upper)) {
             return Component.translatable("config_overhauled.popup.numeric.unbounded");
         }
         return Component.translatable("config_overhauled.word.range")
                 .append(Component.literal(": [ "
-                        + this.formatValue(this.boundedProperty.lowerBound)
+                        + this.formatValue(lower)
                         + " - "
-                        + this.formatValue(this.boundedProperty.upperBound)
+                        + this.formatValue(upper)
                         + " ]"));
     }
 
@@ -141,8 +189,8 @@ public class NumericDetailPopup<T extends Number & Comparable<T>> extends TextDe
         try {
             if (!this.partialPredicate.test(this.workingText)) {
                 T candidate = this.parser.apply(this.workingText);
-                if (candidate.compareTo(this.boundedProperty.lowerBound) >= 0
-                        && candidate.compareTo(this.boundedProperty.upperBound) <= 0) {
+                if (candidate.compareTo(this.boundedProperty.lowerBound()) >= 0
+                        && candidate.compareTo(this.boundedProperty.upperBound()) <= 0) {
                     return candidate;
                 }
             }
@@ -152,8 +200,8 @@ public class NumericDetailPopup<T extends Number & Comparable<T>> extends TextDe
     }
 
     private double computeNormalizedRatio(T value) {
-        double min = this.boundedProperty.lowerBound.doubleValue();
-        double max = this.boundedProperty.upperBound.doubleValue();
+        double min = this.boundedProperty.lowerBound().doubleValue();
+        double max = this.boundedProperty.upperBound().doubleValue();
         if (max <= min) {
             return 0.0;
         }
@@ -163,12 +211,17 @@ public class NumericDetailPopup<T extends Number & Comparable<T>> extends TextDe
     @SuppressWarnings("unchecked")
     private T mapRatioToValue(double ratio) {
         double clampedRatio = Mth.clamp(ratio, 0.0, 1.0);
-        double min = this.boundedProperty.lowerBound.doubleValue();
-        double max = this.boundedProperty.upperBound.doubleValue();
+        T lower = this.boundedProperty.lowerBound();
+        T upper = this.boundedProperty.upperBound();
+        double min = lower.doubleValue();
+        double max = upper.doubleValue();
         double raw = min + clampedRatio * (max - min);
-
-        T lower = this.boundedProperty.lowerBound;
-        T upper = this.boundedProperty.upperBound;
+        if (this.boundedProperty.step().isPresent()) {
+            double stepVal = this.boundedProperty.step().get().doubleValue();
+            if (stepVal > 0.0) {
+                raw = min + Math.round((raw - min) / stepVal) * stepVal;
+            }
+        }
 
         if (lower instanceof Integer) {
             int val = (int) Math.round(raw);

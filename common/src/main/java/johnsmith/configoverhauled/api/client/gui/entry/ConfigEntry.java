@@ -11,4 +11,17 @@ public interface ConfigEntry extends GuiEventListener {
 
     /** Evaluates if the current UI state differs from the property's defaultValue(). */
     boolean isModified();
+
+    /**
+     * Refreshes this entry's visual state after the screen's {@link johnsmith.configoverhauled.api.core.ConfigEditSession}
+     * changes (e.g., after Discard or an external sync).
+     */
+    default void onSessionChanged() {
+    }
+
+    /**
+     * Releases any property listeners or resources owned by this entry when the list rebuilds or screen closes.
+     */
+    default void dispose() {
+    }
 }

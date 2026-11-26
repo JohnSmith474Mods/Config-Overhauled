@@ -1,7 +1,7 @@
 package johnsmith.configoverhauled.impl.client.gui.entry;
 
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.property.Property;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.CycleButton;
@@ -16,7 +16,7 @@ public class BooleanEntry extends OptionEntry<Boolean, CycleButton<Boolean>> {
     protected CycleButton<Boolean> createWidget() {
         CycleButton<Boolean> button = CycleButton.onOffBuilder(property.get())
                 .displayOnlyValue()
-                .create(0, 0, 75, 20, Component.empty(), (b, val) -> this.setValue(val));
+                .create(0, 0, 75, 20, this.labelComponent, (b, val) -> this.setValue(val));
 
         button.setValue(this.property.get());
         

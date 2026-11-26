@@ -1,52 +1,19 @@
 package johnsmith.configoverhauled.impl.client.gui.entry.registry;
 
+import johnsmith.configoverhauled.api.client.gui.SafeIconRenderer;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 
 public class SafeIconHelper {
 
     public static RenderableIcon getSafeIcon(Item item) {
-        if (item == null || item == Items.AIR) {
-            return (graphics, x, y) -> {};
-        }
-
-        try {
-            ItemStack stack = item.getDefaultInstance();
-            return (graphics, x, y) -> {
-                graphics.nextStratum();
-                graphics.pose().pushMatrix();
-                graphics.pose().translate(x, y);
-                graphics.pose().scale(2.0F, 2.0F);
-                graphics.item(stack, 0, 0);
-                graphics.pose().popMatrix();
-                graphics.nextStratum();
-            };
-        } catch (Exception e) {
-            return (graphics, x, y) -> {};
-        }
+        johnsmith.configoverhauled.api.client.gui.RenderableIcon delegate = SafeIconRenderer.ofItem(item);
+        return delegate::render;
     }
 
     public static RenderableIcon getSafeIcon(Block block) {
-        if (block == null || block.asItem() == Items.AIR) {
-            return (graphics, x, y) -> {};
-        }
-
-        try {
-            ItemStack stack = block.asItem().getDefaultInstance();
-            return (graphics, x, y) -> {
-                graphics.nextStratum();
-                graphics.pose().pushMatrix();
-                graphics.pose().translate(x, y);
-                graphics.pose().scale(2.0F, 2.0F);
-                graphics.item(stack, 0, 0);
-                graphics.pose().popMatrix();
-                graphics.nextStratum();
-            };
-        } catch (Exception e) {
-            return (graphics, x, y) -> {};
-        }
+        johnsmith.configoverhauled.api.client.gui.RenderableIcon delegate = SafeIconRenderer.ofBlock(block);
+        return delegate::render;
     }
 }
 

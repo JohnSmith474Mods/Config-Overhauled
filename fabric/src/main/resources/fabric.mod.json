@@ -8,8 +8,9 @@
     "${mod_author}"
   ],
   "contact": {
-    "homepage": "https://fabricmc.net/",
-    "sources": "https://github.com/FabricMC/fabric-example-mod"
+    "homepage": "https://modrinth.com/mod/config-overhauled",
+    "sources": "https://github.com/JohnSmith474Mods/Config-Overhauled",
+    "issues": "https://github.com/JohnSmith474Mods/Config-Overhauled/issues"
   },
   "license": "${license}",
   "icon": "${mod_id}.png",
@@ -37,7 +38,10 @@
   },
   "custom": {
     "modmenu": {
-      "badges": ["library"]
+      "badges": ["library"],
+      "links": {
+        "modmenu.wiki": "https://github.com/JohnSmith474Mods/Config-Overhauled/wiki"
+      }
     }
   },
   "suggests": {

@@ -1,12 +1,13 @@
 package johnsmith.configoverhauled.impl.client.gui.screen.component;
 
-import johnsmith.configoverhauled.api.Group;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.Group;
+import johnsmith.configoverhauled.api.core.property.Property;
+import johnsmith.configoverhauled.api.client.gui.ConfigTextResolver;
+import johnsmith.configoverhauled.impl.client.gui.ConfigTranslationHelper;
 import johnsmith.configoverhauled.impl.client.gui.entry.OptionEntry;
+import johnsmith.configoverhauled.impl.core.state.DefaultProperty;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.locale.Language;
-import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -20,7 +21,7 @@ import java.util.regex.Pattern;
  * <p>
  * Supported tags:
  * <ul>
- *     <li>{@code #group:<term>} — matches the group's translated name or {@link Group#id()}</li>
+ *     <li>{@code #group:<term>} — matches the group's (or any ancestor group's) translated name, {@link Group#id()}, or {@link Group#groupPath()}</li>
  *     <li>{@code #id:<term>} — matches the property's internal id ({@link Property#resourceName()} or {@link Property#getUniqueId()})</li>
  *     <li>{@code #key:<term>} — matches the property's translation key ({@link Property#translationKey()}) or {@link Property#resourceName()}</li>
  *     <li>{@code #word:<term>} — matches words in the property's translated name and description/tooltip</li>
@@ -118,21 +119,13 @@ public final class ConfigSearchQuery {
         }
 
         String translatedName = null;
-        String translatedGroup = null;
         String translatedDescription = null;
         String[] nameAndDescWords = null;
 
         for (SearchTerm term : this.terms) {
             switch (term.type) {
                 case GROUP -> {
-                    if (group == null) {
-                        return false;
-                    }
-                    if (translatedGroup == null) {
-                        translatedGroup = Component.translatable(group.translationKey()).getString().toLowerCase(Locale.ROOT);
-                    }
-                    String groupId = group.id().toLowerCase(Locale.ROOT);
-                    if (!translatedGroup.contains(term.value) && !groupId.contains(term.value)) {
+                    if (group == null || !matchesGroupHierarchy(group, term.value)) {
                         return false;
                     }
                 }
@@ -145,22 +138,22 @@ public final class ConfigSearchQuery {
                 }
                 case KEY -> {
                     String translationKey = property.translationKey().toLowerCase(Locale.ROOT);
+                    String legacyKey = property.legacyTranslationKey().toLowerCase(Locale.ROOT);
                     String resourceName = property.resourceName().toLowerCase(Locale.ROOT);
-                    if (!translationKey.contains(term.value) && !resourceName.contains(term.value)) {
+                    if (!translationKey.contains(term.value)
+                            && !legacyKey.contains(term.value)
+                            && !resourceName.contains(term.value)) {
                         return false;
                     }
                 }
                 case WORD -> {
                     if (translatedName == null) {
-                        translatedName = Component.translatable(property.translationKey()).getString().toLowerCase(Locale.ROOT);
+                        translatedName = ConfigTranslationHelper.translateProperty(property).getString().toLowerCase(Locale.ROOT);
                     }
                     if (translatedDescription == null) {
-                        String descKey = property.descriptionTranslationKey();
-                        if (Language.getInstance().has(descKey)) {
-                            translatedDescription = Component.translatable(descKey).getString().toLowerCase(Locale.ROOT);
-                        } else {
-                            translatedDescription = "";
-                        }
+                        translatedDescription = ConfigTextResolver.resolvePropertyDescription(property)
+                                .map(component -> component.getString().toLowerCase(Locale.ROOT))
+                                .orElse("");
                     }
                     if (nameAndDescWords == null) {
                         String combined = translatedDescription.isEmpty()
@@ -179,7 +172,10 @@ public final class ConfigSearchQuery {
                     }
                 }
                 case MODIFIED -> {
-                    boolean isModified = !Objects.equals(property.get(), property.defaultValue());
+                    Object effectiveDefault = property instanceof DefaultProperty.Bounded<?> bounded
+                            ? bounded.effectiveDefaultValue()
+                            : property.defaultValue();
+                    boolean isModified = !Objects.equals(property.get(), effectiveDefault);
                     if (!matchesBooleanTerm(isModified, term.value)) {
                         return false;
                     }
@@ -191,7 +187,7 @@ public final class ConfigSearchQuery {
                 }
                 case PLAIN -> {
                     if (translatedName == null) {
-                        translatedName = Component.translatable(property.translationKey()).getString().toLowerCase(Locale.ROOT);
+                        translatedName = ConfigTranslationHelper.translateProperty(property).getString().toLowerCase(Locale.ROOT);
                     }
                     String translationKey = property.translationKey().toLowerCase(Locale.ROOT);
                     String resourceName = property.resourceName().toLowerCase(Locale.ROOT);
@@ -205,6 +201,22 @@ public final class ConfigSearchQuery {
         }
 
         return true;
+    }
+
+    private static boolean matchesGroupHierarchy(Group group, String queryValue) {
+        if (group.groupPath().toLowerCase(Locale.ROOT).contains(queryValue)) {
+            return true;
+        }
+        Group cursor = group;
+        while (cursor != null) {
+            String groupId = cursor.id().toLowerCase(Locale.ROOT);
+            String translated = ConfigTranslationHelper.translateGroup(cursor).getString().toLowerCase(Locale.ROOT);
+            if (groupId.contains(queryValue) || translated.contains(queryValue)) {
+                return true;
+            }
+            cursor = cursor.parentGroup().orElse(null);
+        }
+        return false;
     }
 
     private static boolean matchesBooleanTerm(boolean actual, String queryValue) {

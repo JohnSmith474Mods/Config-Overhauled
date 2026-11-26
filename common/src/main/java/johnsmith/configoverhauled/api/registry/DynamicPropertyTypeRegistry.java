@@ -2,10 +2,11 @@ package johnsmith.configoverhauled.api.registry;
 
 import com.mojang.serialization.Codec;
 import johnsmith.configoverhauled.Constants;
-import johnsmith.configoverhauled.api.Group;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.Group;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.data.Color;
 import johnsmith.configoverhauled.api.data.ConfigScope;
+import johnsmith.configoverhauled.api.factory.DynamicPropertyContext;
 import johnsmith.configoverhauled.api.factory.PropertyFactory;
 import johnsmith.configoverhauled.impl.core.state.DefaultProperty;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.block.Block;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /**
  * Central registry for dynamic configuration property types.
@@ -74,7 +76,9 @@ public final class DynamicPropertyTypeRegistry {
     }
 
     /**
-     * Registers a new dynamic property type definition.
+     * Registers a new dynamic property type definition using the legacy untyped {@link PropertyFactory}.
+     * Prefer {@link #register(String, String, Codec, Function)} with
+     * {@link DynamicPropertyContext} for type-safe pure-API registration.
      *
      * @param modId   The namespace ID of the mod registering the type.
      * @param typeId  The unique identifier for the type within the namespace.
@@ -90,6 +94,41 @@ public final class DynamicPropertyTypeRegistry {
         TypeDefinition<T> typeDefinition = new TypeDefinition<>(absoluteId, codec, factory);
         REGISTRY.putIfAbsent(absoluteId, typeDefinition);
         return typeDefinition;
+    }
+
+    /**
+     * Registers a new dynamic property type definition using a strongly typed
+     * {@link DynamicPropertyContext} factory.
+     *
+     * @param modId   The namespace ID of the mod registering the type.
+     * @param typeId  The unique identifier for the type within the namespace.
+     * @param codec   The codec responsible for serializing and synchronizing values of type {@code T}.
+     * @param factory Typed factory constructing a {@link Property} from a {@link DynamicPropertyContext}.
+     * @param <T>     The underlying data type.
+     * @return The registered {@link TypeDefinition}.
+     * @throws IllegalArgumentException If {@code modId}, {@code typeId}, {@code codec}, or {@code factory} is null.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> TypeDefinition<T> register(
+            String modId,
+            String typeId,
+            Codec<T> codec,
+            Function<DynamicPropertyContext<T>, Property<T>> factory
+    ) {
+        if (codec == null) throw new IllegalArgumentException("Dynamic property codec cannot be null.");
+        if (factory == null) throw new IllegalArgumentException("Dynamic property factory cannot be null.");
+        PropertyFactory<T> adapted = (name, group, def, min, max, ignoredCodec) -> factory.apply(
+                new DynamicPropertyContext<>(
+                        name,
+                        group,
+                        ConfigScope.LEVEL,
+                        (T) def,
+                        (T) min,
+                        (T) max,
+                        codec
+                )
+        );
+        return register(modId, typeId, codec, adapted);
     }
 
     /**

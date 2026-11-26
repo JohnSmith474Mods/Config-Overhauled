@@ -1,6 +1,6 @@
 package johnsmith.configoverhauled.impl.client.gui.popup;
 
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.client.gui.popup.AbstractConfigPopup;
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
 
@@ -26,6 +26,7 @@ import java.util.function.Consumer;
 public abstract class TextDetailPopup<T> extends AbstractConfigPopup<T> {
     protected static final int VALID_TEXT_COLOR = 0xFFFFFFFF;
     protected static final int INVALID_TEXT_COLOR = 0xFFFF5555;
+    protected static final int WARNING_TEXT_COLOR = 0xFFFFAA00;
     protected static final int INFO_TEXT_COLOR = 0xFF999999;
 
     protected String workingText;
@@ -66,6 +67,10 @@ public abstract class TextDetailPopup<T> extends AbstractConfigPopup<T> {
     }
 
     protected @Nullable Component getRightInfoText() {
+        return null;
+    }
+
+    protected @Nullable Component getWarningText() {
         return null;
     }
 
@@ -126,7 +131,9 @@ public abstract class TextDetailPopup<T> extends AbstractConfigPopup<T> {
                 this.setWorkingText("");
                 this.setFocusedWidget(this.editBox);
             }
-        }).bounds(left + boxWidth + clearGap, inputY, clearSize, clearSize).build();
+        }).bounds(left + boxWidth + clearGap, inputY, clearSize, clearSize)
+                .createNarration(supplier -> Component.translatable("gui.narrate.button", Component.translatable("config_overhauled.narration.clear_text")))
+                .build();
         this.addRenderableWidget(this.clearButton);
 
         int extraTop = inputY + 20 + 16;
@@ -210,6 +217,12 @@ public abstract class TextDetailPopup<T> extends AbstractConfigPopup<T> {
         if (this.validationError != null) {
             String trimmedError = this.trimToWidth(this.validationError.getString(), this.contentWidth);
             guiGraphics.text(this.font, trimmedError, this.contentLeft, errorY, INVALID_TEXT_COLOR, false);
+        } else {
+            Component warning = this.getWarningText();
+            if (warning != null) {
+                String trimmedWarning = this.trimToWidth(warning.getString(), this.contentWidth);
+                guiGraphics.text(this.font, trimmedWarning, this.contentLeft, errorY, WARNING_TEXT_COLOR, false);
+            }
         }
 
         int infoY = this.contentTop + this.contentHeight - this.font.lineHeight - 1;

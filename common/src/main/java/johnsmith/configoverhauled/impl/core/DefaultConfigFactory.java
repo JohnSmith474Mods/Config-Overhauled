@@ -1,6 +1,6 @@
 package johnsmith.configoverhauled.impl.core;
 
-import johnsmith.configoverhauled.api.ConfigManager;
+import johnsmith.configoverhauled.api.core.ConfigManager;
 import johnsmith.configoverhauled.api.factory.ConfigFactory;
 import org.slf4j.LoggerFactory;
 

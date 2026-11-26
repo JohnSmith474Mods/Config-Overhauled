@@ -7,7 +7,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.client.gui.popup.AbstractConfigPopup;
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
 import johnsmith.configoverhauled.impl.core.state.DefaultProperty;
@@ -257,7 +257,7 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
 
     private void updateRawBoxColor() {
         if (this.rawJsonBox != null) {
-            this.rawJsonBox.setTextColor(this.rawParsedList != null ? VALID_TEXT_COLOR : INVALID_TEXT_COLOR);
+            this.rawJsonBox.setTextColor(this.rawParsedList != null && this.rawError == null ? VALID_TEXT_COLOR : INVALID_TEXT_COLOR);
         }
     }
 
@@ -581,8 +581,10 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
             JsonElement element = JsonParser.parseString(text);
             DataResult<List<E>> result = this.listProperty.codec().parse(JsonOps.INSTANCE, element);
             if (result.result().isPresent()) {
-                this.rawParsedList = new ArrayList<>(result.result().get());
-                this.rawError = null;
+                List<E> parsed = new ArrayList<>(result.result().get());
+                this.rawParsedList = parsed;
+                var constraintError = this.listProperty.validateValue(parsed);
+                this.rawError = constraintError.map(Component::literal).orElse(null);
             } else {
                 this.rawParsedList = null;
                 this.rawError = Component.translatable("config_overhauled.popup.list.invalid_json");
@@ -631,7 +633,10 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
 
     @Override
     protected boolean isWorkingValueValid() {
-        return this.rawJsonMode ? this.rawParsedList != null : this.areAllRowsValid();
+        if (this.rawJsonMode) {
+            return this.rawParsedList != null && this.rawError == null;
+        }
+        return this.areAllRowsValid() && this.listProperty.isValidValue(this.buildStructuredList());
     }
 
     @Override
@@ -720,6 +725,7 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
             int centerX = this.viewportLeft + this.viewportWidth / 2;
             int centerY = this.viewportTop + (this.viewportHeight - this.font.lineHeight) / 2;
             guiGraphics.centeredText(this.font, emptyText, centerX, centerY, MUTED_TEXT_COLOR);
+            this.extractStructuredStatus(guiGraphics);
             return;
         }
 
@@ -781,11 +787,20 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
             this.extractScrollbar(guiGraphics, mouseX, mouseY, maxScroll);
         }
 
-        // Status / error strip beneath the viewport
+        this.extractStructuredStatus(guiGraphics);
+    }
+
+    private void extractStructuredStatus(GuiGraphicsExtractor guiGraphics) {
         int invalidCount = this.countInvalidRows();
         if (invalidCount > 0) {
             Component err = Component.translatable("config_overhauled.popup.list.invalid_rows", invalidCount);
             guiGraphics.text(this.font, err, this.viewportLeft, this.statusY, INVALID_TEXT_COLOR, false);
+            return;
+        }
+        var listError = this.listProperty.validateValue(this.buildStructuredList());
+        if (listError.isPresent()) {
+            String trimmed = this.font.plainSubstrByWidth(listError.get(), this.viewportWidth);
+            guiGraphics.text(this.font, trimmed, this.viewportLeft, this.statusY, INVALID_TEXT_COLOR, false);
         }
     }
 

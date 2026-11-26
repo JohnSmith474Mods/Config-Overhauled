@@ -1,9 +1,8 @@
 package johnsmith.configoverhauled.impl.core;
 
-import com.electronwill.nightconfig.core.file.CommentedFileConfig;
-
+import java.nio.file.Files;
 import java.nio.file.Path;
-
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -12,44 +11,45 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 
-import johnsmith.configoverhauled.api.Category;
-import johnsmith.configoverhauled.api.ConfigManager;
-import johnsmith.configoverhauled.api.Group;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.Category;
+import johnsmith.configoverhauled.api.core.ConfigContainer;
+import johnsmith.configoverhauled.api.core.ConfigManager;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.data.ConfigDescription;
 import johnsmith.configoverhauled.api.data.ConfigScope;
-import johnsmith.configoverhauled.api.factory.PropertyFactory;
 import johnsmith.configoverhauled.api.registry.ConfigRegistry;
 import johnsmith.configoverhauled.api.registry.DynamicPropertyTypeRegistry;
+import johnsmith.configoverhauled.impl.client.gui.screen.DefaultConfigLandingScreen;
 import johnsmith.configoverhauled.impl.client.gui.screen.DefaultConfigScreen;
-import johnsmith.configoverhauled.impl.core.state.DefaultCategory;
-import johnsmith.configoverhauled.impl.core.state.DefaultGroup;
+import johnsmith.configoverhauled.impl.platform.Services;
 
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class DefaultConfigManager implements ConfigManager {
     private final String modId;
     private final Logger logger;
 
-    private Path configDirectory;
-    private CommentedFileConfig clientConfig;
-    private CommentedFileConfig globalConfig;
-    private volatile CommentedFileConfig levelConfig;
+    private final Object containerLock = new Object();
+    private final Map<String, DefaultConfigContainer> containers = new ConcurrentHashMap<>();
+    private final List<ConfigContainer> orderedContainers = new CopyOnWriteArrayList<>();
+    private final DefaultConfigContainer mainContainer;
 
-    private final Object levelConfigLock = new Object();
-    private final Object categoryLock = new Object();
-
-    private final Map<String, Category> categories = new ConcurrentHashMap<>();
-    private final List<Category> orderedCategories = new CopyOnWriteArrayList<>();
-    private final Map<Category, List<Group>> categoriesToGroups = new ConcurrentHashMap<>();
-    private final Map<Group, List<Property<?>>> groupsToProperties = new ConcurrentHashMap<>();
-    private final Map<String, Property<?>> propertyIndex = new ConcurrentHashMap<>();
+    private volatile Path configDirectory;
+    private volatile Path activeServerConfigDirectory;
+    private volatile boolean initialized = false;
+    private volatile boolean autoRegisterScreen = true;
+    private volatile boolean introductionDeclared = false;
+    private volatile String customIntroductionKey = null;
+    private volatile @Nullable net.minecraft.resources.Identifier customModIcon = null;
+    private volatile Boolean landingPageOverride = null;
 
     private Function<Object, Object> screenFactory;
+    private volatile boolean warnedScreenFactoryLandingOverride = false;
 
     public DefaultConfigManager(String modId, Logger logger) {
         if (logger == null) throw new IllegalArgumentException("Logger cannot be null");
@@ -61,157 +61,113 @@ public class DefaultConfigManager implements ConfigManager {
         }
         this.modId = modId;
 
+        this.mainContainer = new DefaultConfigContainer(ConfigContainer.MAIN_ID, this);
+        this.containers.put(ConfigContainer.MAIN_ID, this.mainContainer);
+        this.orderedContainers.add(this.mainContainer);
+
         ConfigRegistry.registerManager(this);
-        logInfo("Initialized ConfigManagerImpl.");
+        logInfo("Initialized DefaultConfigManager for '{}'.", this.modId);
     }
 
-    @Override public String modId() {
-        logDebug("Fetching modId: {}", this.modId);
+    @Override
+    public String modId() {
         return this.modId;
     }
 
-    @Override public Logger logger() {
+    @Override
+    public Logger logger() {
         return this.logger;
     }
 
     @Override
+    public void init() {
+        init(Services.PLATFORM.getConfigDirectory());
+    }
+
+    @Override
     public void init(Path configDirectory) {
+        if (configDirectory == null) {
+            throw new IllegalArgumentException("Config directory cannot be null");
+        }
         logInfo("Initializing configuration directory: {}", configDirectory);
         this.configDirectory = configDirectory;
-        Path modConfigDir = configDirectory.resolve(this.modId);
+        this.initialized = true;
 
+        Path modConfigDir = configDirectory.resolve(this.modId);
         try {
-            java.nio.file.Files.createDirectories(modConfigDir);
+            Files.createDirectories(modConfigDir);
         } catch (java.io.IOException e) {
-            logError("Failed to create config directory for {}: {}", modId, e.getMessage());
+            logError("Failed to create config directory for {}: {}", this.modId, e.getMessage());
         }
 
-        Path clientPath = modConfigDir.resolve(this.modId + "-client.toml");
-        Path globalPath = modConfigDir.resolve(this.modId + "-global.toml");
-
-        this.clientConfig = CommentedFileConfig.builder(clientPath).sync().build();
-        this.globalConfig = CommentedFileConfig.builder(globalPath).sync().build();
-
-        this.clientConfig.load();
-        this.globalConfig.load();
-
-        loadScope(ConfigScope.CLIENT);
-        loadScope(ConfigScope.GLOBAL);
-        saveScope(ConfigScope.CLIENT);
-        saveScope(ConfigScope.GLOBAL);
-        logInfo("Initialization complete.");
+        for (ConfigContainer container : getConfigs()) {
+            container.init(modConfigDir);
+        }
+        logInfo("Initialization complete for '{}'.", this.modId);
     }
 
     @Override
     public void attachServerConfig(MinecraftServer server) {
-        logInfo("Attaching server configuration.");
+        logInfo("Attaching server configuration for '{}'.", this.modId);
         Path worldDir = server.getWorldPath(LevelResource.ROOT);
         Path modServerConfigDir = worldDir.resolve("serverconfig").resolve(this.modId);
+        this.activeServerConfigDirectory = modServerConfigDir;
 
         try {
-            java.nio.file.Files.createDirectories(modServerConfigDir);
+            Files.createDirectories(modServerConfigDir);
         } catch (java.io.IOException e) {
-            logError("Failed to create server config directory for {}: {}", modId, e.getMessage());
+            logError("Failed to create server config directory for {}: {}", this.modId, e.getMessage());
         }
 
-        Path levelPath = modServerConfigDir.resolve(this.modId + "-level.toml");
-        synchronized (this.levelConfigLock) {
-            this.detachServerConfig();
-            CommentedFileConfig newLevelConfig = CommentedFileConfig.builder(levelPath).sync().build();
-            newLevelConfig.load();
-            this.levelConfig = newLevelConfig;
+        for (ConfigContainer container : getConfigs()) {
+            container.attachServerConfig(modServerConfigDir);
         }
-
-        loadScope(ConfigScope.LEVEL);
-        saveScope(ConfigScope.LEVEL);
-        logInfo("Server configuration attached to: {}", levelPath);
+        logInfo("Server configuration attached to: {}", modServerConfigDir);
     }
 
     @Override
     public void detachServerConfig() {
-        synchronized (this.levelConfigLock) {
-            CommentedFileConfig activeLevelConfig = this.levelConfig;
-            if (activeLevelConfig != null) {
-                this.levelConfig = null;
-                synchronized (activeLevelConfig) {
-                    try {
-                        activeLevelConfig.close();
-                    } catch (Exception e) {
-                        logError("Failed to close server configuration for {}: {}", this.modId, e.getMessage());
-                    }
-                }
-                logInfo("Server configuration detached.");
-            }
+        this.activeServerConfigDirectory = null;
+        for (ConfigContainer container : getConfigs()) {
+            container.detachServerConfig();
         }
-    }
-
-    private CommentedFileConfig getConfigForScope(ConfigScope scope) {
-        logDebug("Retrieving CommentedFileConfig for scope: {}", scope);
-        return switch (scope) {
-            case CLIENT -> this.clientConfig;
-            case GLOBAL -> this.globalConfig;
-            case LEVEL -> this.levelConfig;
-        };
+        logInfo("Server configuration detached for '{}'.", this.modId);
     }
 
     @Override
     public void loadScope(ConfigScope targetScope) {
         logInfo("Loading configuration scope: {}", targetScope);
-        CommentedFileConfig targetFile = getConfigForScope(targetScope);
-        if (targetFile == null) return;
-
-        synchronized (targetFile) {
-            for (Category category : getCategories()) {
-                List<Group> groups = getGroupsIn(category);
-                if (groups == null) continue;
-                for (Group group : groups) {
-                    List<Property<?>> properties = getPropertiesIn(group);
-                    if (properties == null) continue;
-                    for (Property<?> property : properties) {
-                        if (property.scope() == targetScope) property.load(targetFile);
-                    }
-                }
-            }
+        for (ConfigContainer container : getConfigs()) {
+            container.loadScope(targetScope);
         }
     }
 
     @Override
     public void saveScope(ConfigScope targetScope) {
         logInfo("Saving configuration scope: {}", targetScope);
-        CommentedFileConfig targetFile = getConfigForScope(targetScope);
-        if (targetFile == null) return;
-
-        synchronized (targetFile) {
-            for (Category category : getCategories()) {
-                List<Group> groups = getGroupsIn(category);
-                if (groups == null) continue;
-                for (Group group : groups) {
-                    List<Property<?>> properties = getPropertiesIn(group);
-                    if (properties == null) continue;
-                    for (Property<?> property : properties) {
-                        if (property.scope() == targetScope) property.save(targetFile);
-                    }
-                }
-            }
-            targetFile.save();
+        for (ConfigContainer container : getConfigs()) {
+            container.saveScope(targetScope);
         }
     }
 
-    @Override public void load() {
+    @Override
+    public void load() {
         logInfo("Loading all configuration scopes.");
-        loadScope(ConfigScope.CLIENT);
-        loadScope(ConfigScope.GLOBAL);
-        loadScope(ConfigScope.LEVEL);
+        for (ConfigContainer container : getConfigs()) {
+            container.load();
+        }
     }
 
-    @Override public void save() {
+    @Override
+    public void save() {
         logInfo("Saving all configuration scopes.");
-        saveScope(ConfigScope.CLIENT);
-        saveScope(ConfigScope.GLOBAL);
-        saveScope(ConfigScope.LEVEL);
+        for (ConfigContainer container : getConfigs()) {
+            container.save();
+        }
     }
 
-    @Override public CompletableFuture<Void> saveAll() {
+    @Override
+    public CompletableFuture<Void> saveAll() {
         logInfo("Dispatching asynchronous save operation for all scopes.");
         return CompletableFuture.runAsync(this::save);
     }
@@ -222,182 +178,121 @@ public class DefaultConfigManager implements ConfigManager {
     @Override public void logDebug(String message, Object... params) { logger.debug(message, params); }
 
     @Override
-    public Category define(String id) {
-        if (id == null) {
-            logError("Cannot register category: ID is null.");
-            throw new IllegalArgumentException("Category ID cannot be null");
+    public ConfigContainer mainConfig() {
+        return this.mainContainer;
+    }
+
+    @Override
+    public Optional<ConfigContainer> getConfig(String id) {
+        if (id == null) return Optional.empty();
+        return Optional.ofNullable(this.containers.get(id));
+    }
+
+    @Override
+    public List<ConfigContainer> getConfigs() {
+        return List.copyOf(this.orderedContainers);
+    }
+
+    @Override
+    public boolean hasSubConfigs() {
+        return this.orderedContainers.size() > 1;
+    }
+
+    @Override
+    public IManagerDefineStep define(String id) {
+        DefaultConfigContainer.validateId("Config or category", id);
+        return new IManagerDefineStep() {
+            @Override
+            public ConfigContainer asSubConfig() {
+                return getOrCreateSubConfig(id, false);
+            }
+
+            @Override
+            public Category asCategory() {
+                return mainContainer.define(id).asCategory();
+            }
+        };
+    }
+
+    private DefaultConfigContainer getOrCreateSubConfig(String id, boolean allowSilentLateInit) {
+        if (ConfigContainer.MAIN_ID.equals(id)) {
+            return this.mainContainer;
         }
-        Category existing = this.categories.get(id);
+        DefaultConfigContainer existing = this.containers.get(id);
         if (existing != null) {
             return existing;
         }
-        synchronized (this.categoryLock) {
-            Category category = this.categories.get(id);
-            if (category == null) {
-                logDebug("Registering new category: {}", id);
-                category = new DefaultCategory(id, this);
-                this.categoriesToGroups.put(category, new CopyOnWriteArrayList<>());
-                this.categories.put(id, category);
-                this.orderedCategories.add(category);
+
+        DefaultConfigContainer created;
+        boolean newlyCreated = false;
+        synchronized (this.containerLock) {
+            created = this.containers.get(id);
+            if (created == null) {
+                created = new DefaultConfigContainer(id, this);
+                this.containers.put(id, created);
+                this.orderedContainers.add(created);
+                newlyCreated = true;
             }
-            return category;
         }
+
+        if (newlyCreated) {
+            Path configDir = this.configDirectory;
+            if (this.initialized && configDir != null) {
+                if (!allowSilentLateInit && Services.PLATFORM.isDevelopmentEnvironment()) {
+                    logWarn(
+                            "Sub-config '{}' for mod '{}' was defined after ConfigManager.init() was already called. "
+                                    + "Define static sub-configs before calling init() so files are initialized deterministically.",
+                            id, this.modId
+                    );
+                }
+                created.init(configDir.resolve(this.modId));
+            }
+            Path serverDir = this.activeServerConfigDirectory;
+            if (serverDir != null) {
+                created.attachServerConfig(serverDir);
+            }
+        }
+        return created;
     }
 
     @Override
-    public Group registerGroup(Category category, String id) {
-        if (category == null || id == null) {
-            logError("Cannot register group: Category or ID is null.");
-            throw new IllegalArgumentException("Category and Group ID cannot be null");
-        }
-        List<Group> groups = categoriesToGroups.get(category);
-        if (groups == null) {
-            logError("Cannot register group '{}': Category '{}' is not registered to this manager.", id, category.id());
-            throw new IllegalArgumentException("Category " + category.id() + " is not registered");
-        }
-
-        synchronized (groups) {
-            return groups.stream()
-                    .filter(g -> g.id().equals(id))
-                    .findFirst()
-                    .orElseGet(() -> {
-                        logDebug("Registering new PropertyGroup: {} in Category: {}", id, category.id());
-                        Group group = new DefaultGroup(category, id, this);
-                        groups.add(group);
-                        groupsToProperties.put(group, new CopyOnWriteArrayList<>());
-                        return group;
-                    });
-        }
+    public Property<?> getOrCreateDynamicProperty(
+            ConfigDescription description,
+            DynamicPropertyTypeRegistry.TypeDefinition<?> typeDefinition,
+            Object defaultValue,
+            Object min,
+            Object max
+    ) {
+        DefaultConfigContainer container = getOrCreateSubConfig(description.configId(), true);
+        return container.getOrCreateDynamicProperty(description, typeDefinition, defaultValue, min, max);
     }
 
     @Override
-    public <T> void registerProperty(Property<T> config) {
-        if (config == null) {
-            logError("Cannot register config: property is null.");
-            return;
+    public List<Property<?>> getAllProperties() {
+        List<Property<?>> all = new ArrayList<>();
+        for (ConfigContainer container : getConfigs()) {
+            all.addAll(container.getAllProperties());
         }
-        Group group = config.parentGroup();
-        List<Property<?>> properties = groupsToProperties.get(group);
-        if (properties == null) {
-            logError("Cannot register config '{}': Parent group is null or not registered.", config.getUniqueId());
-            throw new IllegalArgumentException("Group is not registered");
-        }
-
-        synchronized (properties) {
-            if (!properties.contains(config)) {
-                logDebug("Registering config property: {}", config.getUniqueId());
-                properties.add(config);
-                this.propertyIndex.put(config.getUniqueId(), config);
-            }
-        }
-
-        CommentedFileConfig targetFile = getConfigForScope(config.scope());
-        if (targetFile != null) {
-            synchronized (targetFile) {
-                config.load(targetFile);
-            }
-        }
+        return List.copyOf(all);
     }
 
     @Override
-    public Property<?> getOrCreateDynamicProperty(ConfigDescription description, DynamicPropertyTypeRegistry.TypeDefinition<?> typeDefinition, Object defaultValue, Object min, Object max) {
-        logDebug("Retrieving or creating dynamic property for resource: {}", description.property());
-        Category category = this.define(description.category());
-        Group group = this.registerGroup(category, description.group());
-        List<Property<?>> properties = this.groupsToProperties.get(group);
-
-        synchronized (properties) {
-            for (Property<?> existing : properties) {
-                if (existing.resourceName().equals(description.property())) return existing;
-            }
-            PropertyFactory<?> factory = typeDefinition.factory();
-            Property<?> dynamicProperty = factory.create(description.property(), group, defaultValue, min, max, typeDefinition.codec());
-            this.registerProperty(dynamicProperty);
-            return dynamicProperty;
-        }
-    }
-
-    @Override
-    public void remove(Category category) {
-        if (category == null) return;
-        logDebug("Removing category: {}", category.id());
-        synchronized (this.categoryLock) {
-            this.categories.remove(category.id());
-            this.orderedCategories.remove(category);
-        }
-        List<Group> groups = this.getGroupsIn(category);
-        if (groups != null && !groups.isEmpty()) {
-            synchronized (groups) {
-                for (Group group : groups) this.remove(group);
-            }
-        }
-        this.categoriesToGroups.remove(category);
-    }
-
-    @Override
-    public void remove(Group group) {
-        logDebug("Removing group: {} from category: {}", group.id(), group.parent().id());
-        List<Group> siblingGroups = this.getGroupsIn(group.parent());
-        if (siblingGroups != null) {
-            synchronized (siblingGroups) {
-                siblingGroups.remove(group);
-            }
-        }
-        List<Property<?>> properties = this.getPropertiesIn(group);
-        if (properties != null && !properties.isEmpty()) {
-            synchronized (properties) {
-                for (Property<?> property : properties) this.remove(property);
-            }
-        }
-        this.groupsToProperties.remove(group);
-    }
-
-    @Override
-    public void remove(Property<?> property) {
-        if (property == null) return;
-        logDebug("Removing property: {} from group: {}", property.resourceName(), property.parentGroup().id());
-        List<Property<?>> properties = this.getPropertiesIn(property.parentGroup());
-        if (properties != null) {
-            synchronized (properties) {
-                properties.remove(property);
-                this.propertyIndex.remove(property.getUniqueId(), property);
-            }
-        } else {
-            this.propertyIndex.remove(property.getUniqueId(), property);
-        }
-    }
-
-    @Override public List<Category> getCategories() {
-        logDebug("Fetching all registered categories.");
-        return List.copyOf(this.orderedCategories);
-    }
-
-    @Override public List<Group> getGroupsIn(Category category) {
-        logDebug("Fetching groups mapped to category: {}", category.id());
-        return categoriesToGroups.get(category);
-    }
-
-    @Override public List<Property<?>> getPropertiesIn(Group group) {
-        logDebug("Fetching properties mapped to group: {}", group.id());
-        return groupsToProperties.get(group);
-    }
-
-    @Override public Optional<Path> getConfigDirectory() {
-        logDebug("Fetching root configuration directory.");
+    public Optional<Path> getConfigDirectory() {
         return Optional.ofNullable(this.configDirectory);
     }
 
     @Override
     public Property<?> findProperty(ConfigDescription description) {
         if (description == null) return null;
-        logDebug("Locating property matching criteria: {} / {} / {}", description.category(), description.group(), description.property());
-        String uniqueId = description.category() + "." + description.group() + "." + description.property();
-        return this.propertyIndex.get(uniqueId);
+        DefaultConfigContainer container = this.containers.get(description.configId());
+        if (container == null) return null;
+        return container.findProperty(description);
     }
 
     @Override
     public void setScreenFactory(Function<Object, Object> factory) {
         this.screenFactory = factory;
+        this.warnedScreenFactoryLandingOverride = false;
         logInfo("Custom screen factory injected.");
     }
 
@@ -405,10 +300,153 @@ public class DefaultConfigManager implements ConfigManager {
     @SuppressWarnings("unchecked")
     public <S> S createScreen(S parent) {
         if (this.screenFactory != null) {
+            if (this.shouldShowLandingPage() && !this.warnedScreenFactoryLandingOverride) {
+                this.warnedScreenFactoryLandingOverride = true;
+                logWarn(
+                        "Mod '{}' has a custom ConfigManager.setScreenFactory(...) registered, which bypasses the "
+                                + "configured landing page (sub-configs, introduction, or manifests). If you only need "
+                                + "custom per-property widgets, register them with WidgetRegistry instead of replacing the screen factory.",
+                        this.modId
+                );
+            }
             logDebug("Constructing GUI via injected custom screen factory.");
             return (S) this.screenFactory.apply(parent);
         }
+        if (this.shouldShowLandingPage()) {
+            logDebug("Constructing default ConfigLandingScreen instance.");
+            return (S) new DefaultConfigLandingScreen((Screen) parent, this);
+        }
         logDebug("Constructing default ConfigScreen instance.");
-        return (S) new DefaultConfigScreen((Screen) parent, this);
+        return (S) new DefaultConfigScreen((Screen) parent, this, this.mainContainer);
+    }
+
+    @Override
+    public ConfigManager withIntroduction() {
+        this.introductionDeclared = true;
+        this.customIntroductionKey = null;
+        return this;
+    }
+
+    @Override
+    public ConfigManager withIntroduction(String translationKey) {
+        if (translationKey == null || translationKey.isBlank()) {
+            throw new IllegalArgumentException("Introduction translation key cannot be null or blank.");
+        }
+        this.introductionDeclared = true;
+        this.customIntroductionKey = translationKey;
+        return this;
+    }
+
+    @Override
+    public Optional<String> introductionKey() {
+        if (!this.introductionDeclared) {
+            return Optional.empty();
+        }
+        if (this.customIntroductionKey != null) {
+            return Optional.of(this.customIntroductionKey);
+        }
+        return Optional.of(this.modId + ".config.introduction");
+    }
+
+    @Override
+    public ConfigManager setModIcon(@Nullable net.minecraft.resources.Identifier iconTexture) {
+        this.customModIcon = iconTexture;
+        return this;
+    }
+
+    @Override
+    public Optional<net.minecraft.resources.Identifier> modIcon() {
+        return Optional.ofNullable(this.customModIcon);
+    }
+
+    @Override
+    public ConfigManager withManifest() {
+        this.mainContainer.withManifest();
+        return this;
+    }
+
+    @Override
+    public ConfigManager withManifest(String translationKey) {
+        this.mainContainer.withManifest(translationKey);
+        return this;
+    }
+
+    @Override
+    public ConfigManager withIconTexture(net.minecraft.resources.Identifier texturePath) {
+        this.mainContainer.withIconTexture(texturePath);
+        return this;
+    }
+
+    @Override
+    public johnsmith.configoverhauled.api.core.IIconFallbackStep<ConfigManager> withIcon(net.minecraft.resources.Identifier itemId) {
+        johnsmith.configoverhauled.api.core.IIconFallbackStep<ConfigContainer> delegate = this.mainContainer.withIcon(itemId);
+        return new johnsmith.configoverhauled.api.core.IIconFallbackStep<>() {
+            @Override
+            public ConfigManager withFallbackTexture(net.minecraft.resources.Identifier texturePath) {
+                delegate.withFallbackTexture(texturePath);
+                return DefaultConfigManager.this;
+            }
+
+            @Override
+            public ConfigManager withDefaultFallback() {
+                delegate.withDefaultFallback();
+                return DefaultConfigManager.this;
+            }
+        };
+    }
+
+    @Override
+    public johnsmith.configoverhauled.api.core.IIconFallbackStep<ConfigManager> withIcon(net.minecraft.world.level.ItemLike icon) {
+        johnsmith.configoverhauled.api.core.IIconFallbackStep<ConfigContainer> delegate = this.mainContainer.withIcon(icon);
+        return new johnsmith.configoverhauled.api.core.IIconFallbackStep<>() {
+            @Override
+            public ConfigManager withFallbackTexture(net.minecraft.resources.Identifier texturePath) {
+                delegate.withFallbackTexture(texturePath);
+                return DefaultConfigManager.this;
+            }
+
+            @Override
+            public ConfigManager withDefaultFallback() {
+                delegate.withDefaultFallback();
+                return DefaultConfigManager.this;
+            }
+        };
+    }
+
+    @Override
+    public void setLandingPageEnabled(boolean enabled) {
+        this.landingPageOverride = enabled;
+    }
+
+    @Override
+    public boolean shouldShowLandingPage() {
+        Boolean override = this.landingPageOverride;
+        if (override != null) {
+            return override;
+        }
+        if (this.hasSubConfigs() || this.introductionDeclared) {
+            return true;
+        }
+        for (ConfigContainer container : this.orderedContainers) {
+            if (container.manifestKey().isPresent()) {
+                return true;
+            }
+            for (Category category : container.getCategories()) {
+                if (category.manifestKey().isPresent()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void setAutoRegisterScreen(boolean enabled) {
+        this.autoRegisterScreen = enabled;
+    }
+
+    @Override
+    public boolean isAutoRegisterScreenEnabled() {
+        return this.autoRegisterScreen;
     }
 }

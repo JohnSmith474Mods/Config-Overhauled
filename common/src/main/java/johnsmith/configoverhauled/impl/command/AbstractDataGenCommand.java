@@ -8,7 +8,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import johnsmith.configoverhauled.Config;
 import johnsmith.configoverhauled.Constants;
-import johnsmith.configoverhauled.api.ConfigManager;
+import johnsmith.configoverhauled.api.core.ConfigManager;
 import johnsmith.configoverhauled.api.registry.ConfigRegistry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
