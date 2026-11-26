@@ -1,14 +1,14 @@
 # Quickstart Guide 26.3
 
-Welcome to the Config Overhauled Quickstart Guide!
+Welcome to the Config Overhauled **2.0.0** Quickstart Guide!
 
-If you are new to the framework, we highly recommend reviewing the full documentation on our project [Wiki](https://github.com/JohnSmith474Mods/Config-Overhauled/wiki) first. It provides comprehensive explanations, advanced use cases, and everything you need to master the library's capabilities.
+If you are new to the framework, we highly recommend reviewing the full documentation on our project [Wiki](https://github.com/JohnSmith474Mods/Config-Overhauled/wiki) or exploring the built-in **Interactive Curriculum** directly in-game (and in the bundled `johnsmith.configoverhauled.CurriculumConfig` sources/Javadoc).
 
 If you are a seasoned user returning for a quick refresher or you just want to dive straight into the code, you're in the right place! Peruse the sections below to get your configuration setup up and running in a breeze.
 
 ### Installation
 
-Add the Modrinth Maven repository and the library dependency to build.gradle. Replace [MOD_VERSION], [GAME_VERSION], and [PLATFORM] with the target release version.
+Add the Modrinth Maven repository and the library dependency to `build.gradle`. Replace `[MOD_VERSION]`, `[GAME_VERSION]`, and `[PLATFORM]` (e.g., `2.0.0+26.3-fabric`, `2.0.0+26.3-neoforge`, or `2.0.0+26.3-forge`) with the target release version.
 
 ```groovy
 repositories {
@@ -19,148 +19,138 @@ repositories {
 }
 
 dependencies {
-    modImplementation "maven.modrinth:config-overhauled:[MOD_VERSION]+[GAME_VERSION]-[PLATFORM]"
+    implementation "maven.modrinth:config-overhauled:[MOD_VERSION]+[GAME_VERSION]-[PLATFORM]"
 }
 ```
 
 ### Configuration Definition
 
-Initialize the manager, define structural boundaries, and register properties.
+Initialize the manager, define structural boundaries (categories, groups, nested sub-groups, or named sub-configs), and register properties using the fluent 2.0.0 builder pipeline.
 
 ```java
 package com.example.mod;
 
-import johnsmith.configoverhauled.api.Category;
-import johnsmith.configoverhauled.api.ConfigManager;
-import johnsmith.configoverhauled.api.Group;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.Category;
+import johnsmith.configoverhauled.api.core.ConfigContainer;
+import johnsmith.configoverhauled.api.core.ConfigManager;
+import johnsmith.configoverhauled.api.core.Group;
+import johnsmith.configoverhauled.api.core.property.MirrorableProperty;
+import johnsmith.configoverhauled.api.core.property.Property;
+import johnsmith.configoverhauled.api.data.KeyBind;
+import johnsmith.configoverhauled.api.data.KeyCategory;
+import johnsmith.configoverhauled.api.data.KeyCodes;
+import johnsmith.configoverhauled.api.data.KeyModifier;
 import johnsmith.configoverhauled.api.registry.ConfigRegistry;
 
 public class ExampleConfig {
     // Initializes the centralized configuration manager for the specified mod ID.
     public static final ConfigManager MANAGER = ConfigRegistry.getOrCreateManager("examplemod");
 
-    // Defines a top-level classification category for the GUI and file structure.
-    public static final Category EXAMPLE_CATEGORY = MANAGER.define("example_category");
+    // Defines a top-level category inside the implicit "main" config container.
+    public static final Category EXAMPLE_CATEGORY = MANAGER.define("example_category").asCategory();
 
-    // Defines a structural subdivision within the category.
-    public static final Group EXAMPLE_GROUP = EXAMPLE_CATEGORY.define("example_group");
+    // Defines a top-level group within the category (chain .define("...").asSubGroup() for arbitrary nesting).
+    public static final Group EXAMPLE_GROUP = EXAMPLE_CATEGORY.define("example_group").asGroup();
 
-    // Initiates the fluent builder sequence to construct and bind a new property.
-    public static final Property<Boolean> ENABLE_FEATURE = EXAMPLE_GROUP.define("example_property")
-            // Phase 1: Assigns the operational boundary and synchronization policy (CLIENT, GLOBAL, or LEVEL).
+    // Optional: define additional named sub-configs (generates config/examplemod/advanced-*.toml).
+    public static final ConfigContainer ADVANCED_CONFIG = MANAGER.define("advanced").asSubConfig();
+
+    // Standard boolean property (GLOBAL scope).
+    public static final Property<Boolean> ENABLE_FEATURE = EXAMPLE_GROUP.define("enable_feature")
+            // Step 1: Branch into a property definition (as opposed to .asSubGroup()).
+            .asProperty()
+            // Step 2: Assign the synchronization scope (clientSide(), globalSide(), or levelSide()).
             .globalSide()
-            // Phase 2: Binds the property to a fundamental data type, baseline state, and optional validation bounds.
+            // Step 3: Bind the data type and default value.
             .asBoolean(true)
-            // Phase 3: Injects a descriptive text sequence for disk serialization. (Optional)
+            // Step 4: Optional modifiers (comments, validators, label styles, onChanged listeners, mirroring).
             .withComment("An optional comment description for the .TOML file.")
-            // Terminates the sequence, allocates the property instance, and binds it to the active ConfigManager.
+            // Finalizes validation specs and binds the property to the active ConfigManager.
+            .register();
+
+    // Bounded numeric property with F-Bounded range, step, and custom validator modifiers (LEVEL scope).
+    public static final Property<Integer> MAX_STACK_LIMIT = EXAMPLE_GROUP.define("max_stack_limit")
+            .asProperty()
+            .levelSide()
+            .asInteger(16)
+            .range(1, 64)
+            .step(1)
+            .withValidator(v -> (v & (v - 1)) == 0, "Must be a power of two")
+            .withComment("Per-world power-of-two stack limit.")
+            .register();
+
+    // Client-only KeyBind property supporting keyboard keys, mouse buttons, modifiers, and chords.
+    public static final Property<KeyBind> UNDO_SHORTCUT = EXAMPLE_GROUP.define("undo_shortcut")
+            .asProperty()
+            .clientSide()
+            .asKeyBind(KeyBind.of(KeyCodes.Z, KeyModifier.CTRL))
+            .excludeCategory(KeyCategory.MOUSE_PRIMARY)
+            .withComment("Editor undo shortcut (defaults to Ctrl + Z).")
+            .register();
+
+    // Opt-in mirrorable property that dependent mods may mirror or override defaults for.
+    public static final MirrorableProperty<Double> DAMAGE_MULTIPLIER = EXAMPLE_GROUP.define("damage_multiplier")
+            .asProperty()
+            .globalSide()
+            .asDouble(1.0D)
+            .range(0.1D, 10.0D)
+            .allowMirroring()
             .register();
 }
 ```
 
-### Operational Scopes
+Read any property's active value at runtime with `ENABLE_FEATURE.get()` (all `Property<T>` instances also implement `Supplier<T>` and can be passed directly into dynamic bounds such as `.range(MIN_PROP, MAX_PROP)`).
 
-Properties mandate an operational scope determining their storage location and network synchronization protocol:
+### Operational Scopes & File Layout
 
-- `CLIENT`: Operates exclusively within the local client environment. Serialized to the root config directory.
+Properties mandate an operational scope determining their storage location and network synchronization policy. Each config container writes scope-split TOML files under `config/<modid>/` (with automatic one-time migration from legacy 1.x `<modid>-<scope>.toml` files):
 
-- `GLOBAL`: Operates universally across the environment instance. Serialized to the root config directory.
+- `CLIENT` (`config/<modid>/<config>-client.toml`): Operates exclusively on the local client. Never synced by servers and always editable.
+- `GLOBAL` (`config/<modid>/<config>-global.toml`): Shared instance-wide configuration. Synchronized from server to clients in multiplayer and locked for non-operators.
+- `LEVEL` (`<world>/serverconfig/<modid>/<config>-level.toml`): Scoped to a specific world save. Server-authoritative, synchronized to connected clients, and editable only while loaded into a world.
 
-- `LEVEL`: Operates strictly within the boundary of a specific world instance. Serialized to the level save directory. The server maintains authoritative state and synchronizes properties to connected clients.
+*(For the implicit primary config container, `<config>` is `main`.)*
 
-### Language File Generation
+### Initialization & Automatic GUI Integration
 
-Config Overhauled dynamically constructs localization keys for client-side GUI translation.
+Call `ExampleConfig.MANAGER.init()` once during mod startup (either in your shared common initializer or per-loader entrypoint) to resolve platform config paths and load `CLIENT`/`GLOBAL` files.
 
-Execute `/config_lang_gen <modid>` in-game to output a structured JSON file containing all required translation keys to the active configuration directory. Transfer these key-value pairs to the mod's `en_us.json` language file.
+Config Overhauled **automatically registers** your mod's configuration screen (and multi-config landing page) with **Mod Menu** on Fabric, **Forge**, and **NeoForge**—no loader-specific GUI boilerplate is required.
 
-### Initialization & GUI Integration
+#### Shared / Common Initialization
 
-The configuration manager requires path resolution during the primary boot sequence. Concurrently, the built-in screen factory must be registered to enable graphical interface generation.
-
-#### Fabric
-Path initialization executes within the primary mod entrypoint.
 ```java
-package com.example.mod;
-
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.loader.api.FabricLoader;
-
-public class ExampleMod implements ModInitializer {
-    @Override
-    public void onInitialize() {
-        ExampleConfig.MANAGER.init(FabricLoader.getInstance().getConfigDir());
-    }
-}
+// Works directly in common code across Fabric, Forge, and NeoForge:
+ExampleConfig.MANAGER.init();
 ```
 
-GUI integration mandates a discrete [ModMenu](https://modrinth.com/mod/modmenu) implementation.
-```java
-package com.example.mod.client;
+#### Loader Entrypoints
 
-import com.example.mod.ExampleConfig;
+- **Fabric** (`ModInitializer`):
+  ```java
+  @Override
+  public void onInitialize() {
+      ExampleConfig.MANAGER.init();
+  }
+  ```
+- **Forge** (`@Mod`):
+  ```java
+  public ExampleMod(FMLJavaModLoadingContext context) {
+      ExampleConfig.MANAGER.init();
+  }
+  ```
+- **NeoForge** (`@Mod`):
+  ```java
+  public ExampleMod(ModContainer modContainer) {
+      ExampleConfig.MANAGER.init();
+  }
+  ```
 
-import com.terraformersmc.modmenu.api.ConfigScreenFactory;
-import com.terraformersmc.modmenu.api.ModMenuApi;
+> **Custom Paths or Manual Screen Wiring:** Use `ExampleConfig.MANAGER.init(Path)` if you need a custom root config directory. If you prefer to register or wrap your mod's config screen manually, call `ExampleConfig.MANAGER.setAutoRegisterScreen(false)` and invoke `ExampleConfig.MANAGER.createScreen(parentScreen)` directly.
 
-public class ModMenuIntegration implements ModMenuApi {
-    @Override
-    public ConfigScreenFactory<?> getModConfigScreenFactory() {
-        return ExampleConfig.MANAGER::createScreen;
-    }
-}
-```
+### Localization & Data Generation Commands
 
-#### Forge
-```java
-package com.example.mod;
+Config Overhauled dynamically resolves localization keys for every config container, category, group, sub-group, property, description, and manifest (falling back cleanly to interpolated `Title Case` labels when a key is missing):
 
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.ConfigScreenHandler;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.fml.loading.FMLPaths;
-
-@Mod(Constants.MOD_ID)
-public class ExampleMod {
-    public ExampleMod(FMLJavaModLoadingContext context) {
-        ExampleConfig.MANAGER.init(FMLPaths.CONFIGDIR.get());
-
-        if (FMLEnvironment.dist == Dist.CLIENT) {
-            context.registerExtensionPoint(
-                    ConfigScreenHandler.ConfigScreenFactory.class,
-                    () -> new ConfigScreenHandler.ConfigScreenFactory((minecraft, parentScreen) ->
-                            ExampleConfig.MANAGER.createScreen(parentScreen)
-                    )
-            );
-        }
-    }
-}
-```
-
-#### NeoForge
-```java
-package com.example.mod;
-
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.fml.loading.FMLPaths;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
-
-@Mod(Constants.MOD_ID)
-public class ExampleMod {
-    public ExampleMod(ModContainer modContainer) {
-        ExampleConfig.MANAGER.init(FMLPaths.CONFIGDIR.get());
-
-        if (FMLEnvironment.getDist() == Dist.CLIENT) {
-            modContainer.registerExtensionPoint(IConfigScreenFactory.class, (minecraft, parentScreen) ->
-                    ExampleConfig.MANAGER.createScreen(parentScreen)
-            );
-        }
-    }
-}
-```
+- `/config_overhauled localization <mod_id> [onlyMissingEntries]` — Generates a formatted JSON localization template under `config/<mod_id>/lang/`. By default (`onlyMissingEntries = true`), only keys absent from the active language are emitted; pass `false` to export all keys.
+- `/config_overhauled dump <mod_id> <toml|json> <GLOBAL|LEVEL>` — Exports a snapshot of all properties in the specified scope to `config/<mod_id>/dump/`.

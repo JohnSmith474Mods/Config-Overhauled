@@ -170,17 +170,17 @@ public class ColorPickerPopup extends AbstractConfigPopup<Integer> {
         this.rLabelX = this.rightPanelLeft;
         this.gLabelX = col2X;
 
-        this.redBox = this.createChannelBox(this.rightPanelLeft + channelLabelW + 3, rgY, numBoxWidth, Component.literal("R"));
-        this.greenBox = this.createChannelBox(col2X + channelLabelW + 3, rgY, numBoxWidth, Component.literal("G"));
+        this.redBox = this.createChannelBox(this.rightPanelLeft + channelLabelW + 3, rgY, numBoxWidth, Component.translatable("config_overhauled.narration.color_red"));
+        this.greenBox = this.createChannelBox(col2X + channelLabelW + 3, rgY, numBoxWidth, Component.translatable("config_overhauled.narration.color_green"));
 
         int baY = rgY + 22;
         this.baRowY = baY + (18 - this.font.lineHeight) / 2;
         this.bLabelX = this.rightPanelLeft;
         this.aLabelX = col2X;
 
-        this.blueBox = this.createChannelBox(this.rightPanelLeft + channelLabelW + 3, baY, numBoxWidth, Component.literal("B"));
+        this.blueBox = this.createChannelBox(this.rightPanelLeft + channelLabelW + 3, baY, numBoxWidth, Component.translatable("config_overhauled.narration.color_blue"));
         if (this.hasAlpha) {
-            this.alphaBox = this.createChannelBox(col2X + channelLabelW + 3, baY, numBoxWidth, Component.literal("A"));
+            this.alphaBox = this.createChannelBox(col2X + channelLabelW + 3, baY, numBoxWidth, Component.translatable("config_overhauled.narration.color_alpha"));
         } else {
             this.alphaBox = null;
         }
@@ -384,8 +384,9 @@ public class ColorPickerPopup extends AbstractConfigPopup<Integer> {
     }
 
     private boolean isWithinUnsignedBounds(int color) {
-        return Integer.compareUnsigned(color, this.boundedProperty.lowerBound) >= 0
-                && Integer.compareUnsigned(color, this.boundedProperty.upperBound) <= 0;
+        return Integer.compareUnsigned(color, this.boundedProperty.lowerBound()) >= 0
+                && Integer.compareUnsigned(color, this.boundedProperty.upperBound()) <= 0
+                && this.boundedProperty.isValidValue(color);
     }
 
     private int toPreviewArgb(int packed) {
@@ -543,12 +544,20 @@ public class ColorPickerPopup extends AbstractConfigPopup<Integer> {
         guiGraphics.text(this.font, defaultText, this.rightPanelLeft, this.infoY, INFO_TEXT_COLOR, false);
 
         if (!this.isWithinUnsignedBounds(this.workingPackedColor)) {
-            Component rangeErr = Component.translatable(
-                    "config_overhauled.popup.numeric.out_of_range",
-                    this.formatHex(this.boundedProperty.lowerBound),
-                    this.formatHex(this.boundedProperty.upperBound)
-            );
-            String trimmed = this.font.plainSubstrByWidth(rangeErr.getString(), this.rightPanelWidth);
+            int lower = this.boundedProperty.lowerBound();
+            int upper = this.boundedProperty.upperBound();
+            Component err;
+            if (Integer.compareUnsigned(this.workingPackedColor, lower) < 0
+                    || Integer.compareUnsigned(this.workingPackedColor, upper) > 0) {
+                err = Component.translatable(
+                        "config_overhauled.popup.numeric.out_of_range",
+                        this.formatHex(lower),
+                        this.formatHex(upper)
+                );
+            } else {
+                err = Component.literal(this.boundedProperty.validateValue(this.workingPackedColor).orElse("Invalid value"));
+            }
+            String trimmed = this.font.plainSubstrByWidth(err.getString(), this.rightPanelWidth);
             guiGraphics.text(this.font, trimmed, this.rightPanelLeft, this.errorY, INVALID_TEXT_COLOR, false);
         }
     }

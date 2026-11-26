@@ -2,6 +2,7 @@ package johnsmith.configoverhauled.api.client.gui.popup;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 
 /**
  * Contract for an overlay modal popup hosted inside a {@link johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen}.
@@ -29,6 +30,14 @@ public interface ConfigPopup extends GuiEventListener {
      * @param partialTick The partial frame tick delta.
      */
     void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick);
+
+    /**
+     * Populates screen-reader narration for this modal popup while it is open.
+     *
+     * @param output The narration output sink provided by the host screen.
+     */
+    default void updateNarration(NarrationElementOutput output) {
+    }
 
     /**
      * Optional per-tick update hook for animations or timed UI states.

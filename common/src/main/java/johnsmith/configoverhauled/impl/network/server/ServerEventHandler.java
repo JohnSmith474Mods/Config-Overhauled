@@ -4,10 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-import johnsmith.configoverhauled.api.Category;
-import johnsmith.configoverhauled.api.ConfigManager;
-import johnsmith.configoverhauled.api.Group;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.ConfigManager;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.data.ConfigScope;
 import johnsmith.configoverhauled.api.registry.ConfigRegistry;
 import johnsmith.configoverhauled.impl.network.NetworkManager;
@@ -26,14 +24,10 @@ public class ServerEventHandler {
                 CompoundTag payload = new CompoundTag();
                 boolean requiresSync = false;
 
-                for (Category category : manager.getCategories()) {
-                    for (Group group : manager.getGroupsIn(category)) {
-                        for (Property<?> property : manager.getPropertiesIn(group)) {
-                            if (property.scope() != ConfigScope.CLIENT) {
-                                payload.put(property.getUniqueId(), property.encodeValueToNbt());
-                                requiresSync = true;
-                            }
-                        }
+                for (Property<?> property : manager.getAllProperties()) {
+                    if (property.scope() != ConfigScope.CLIENT) {
+                        payload.put(property.getUniqueId(), property.encodeValueToNbt());
+                        requiresSync = true;
                     }
                 }
 

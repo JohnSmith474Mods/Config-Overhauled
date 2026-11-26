@@ -57,6 +57,11 @@ public class ConfirmPopup extends AbstractConfigPopup<Void> {
     }
 
     @Override
+    protected Component getPopupNarrationBody() {
+        return this.message;
+    }
+
+    @Override
     protected void initContent(int left, int top, int width, int height) {
         this.wrappedMessage = this.font.split(this.message, Math.max(40, width));
     }

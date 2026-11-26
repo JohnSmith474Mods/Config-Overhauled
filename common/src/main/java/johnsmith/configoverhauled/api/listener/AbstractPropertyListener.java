@@ -1,20 +1,25 @@
 package johnsmith.configoverhauled.api.listener;
 
-import johnsmith.configoverhauled.api.ConfigManager;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.ConfigManager;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.data.ConfigDescription;
 import johnsmith.configoverhauled.api.registry.ConfigRegistry;
 import johnsmith.configoverhauled.api.registry.DynamicPropertyTypeRegistry;
 
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Supplier;
+
 /**
  * Abstract base implementation for dynamic configuration property listeners.
  * Facilitates lazy resolution and state synchronization of dynamically generated properties.
+ * <p>
+ * Implements {@link Supplier} alongside {@link Property} so dynamic property listeners and static
+ * properties can be consumed interchangeably via {@link #get()} or passed directly to supplier-based APIs.
  *
  * @param <T> The underlying data type monitored by this listener.
  */
-public abstract class AbstractPropertyListener<T> implements Property.Listener {
+public abstract class AbstractPropertyListener<T> implements Property.Listener, Supplier<T> {
 
     /** The actively tracked property instance. Null prior to initialization or post-invalidation. */
     @Nullable
@@ -43,6 +48,25 @@ public abstract class AbstractPropertyListener<T> implements Property.Listener {
         this.typeDefinition = typeDefinition;
         this.description = description;
         this.defaultValue = defaultValue;
+    }
+
+    /**
+     * Retrieves the active runtime value of the tracked dynamic property, lazily resolving
+     * and binding the underlying {@link Property} if it is not yet initialized.
+     *
+     * @return The current runtime value, or {@link #defaultValue} if resolution fails.
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public T get() {
+        if (!this.initialized || this.cachedProperty == null) {
+            this.resolveProperty(false);
+        }
+        Property<?> property = this.cachedProperty;
+        if (property != null) {
+            return (T) property.get();
+        }
+        return this.defaultValue;
     }
 
     /**

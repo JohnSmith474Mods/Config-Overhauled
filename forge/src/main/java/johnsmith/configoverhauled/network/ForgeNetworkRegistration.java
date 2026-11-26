@@ -2,8 +2,8 @@ package johnsmith.configoverhauled.network;
 
 import johnsmith.configoverhauled.Constants;
 import johnsmith.configoverhauled.impl.network.client.ClientPayloadHandler;
+import johnsmith.configoverhauled.impl.network.common.packet.ConfigBatchUpdateRequestPacket;
 import johnsmith.configoverhauled.impl.network.common.packet.ConfigSyncPacket;
-import johnsmith.configoverhauled.impl.network.common.packet.ConfigUpdateRequestPacket;
 import johnsmith.configoverhauled.impl.network.server.ServerPayloadHandler;
 
 import net.minecraft.resources.Identifier;
@@ -17,7 +17,7 @@ public class ForgeNetworkRegistration {
 
     public static final SimpleChannel CHANNEL = ChannelBuilder
             .named(Identifier.fromNamespaceAndPath(Constants.MOD_ID, "main"))
-            .networkProtocolVersion(1)
+            .networkProtocolVersion(2)
             .simpleChannel();
 
     public static void setup(final FMLCommonSetupEvent event) {
@@ -32,12 +32,12 @@ public class ForgeNetworkRegistration {
                 })
                 .add();
 
-        CHANNEL.messageBuilder(ConfigUpdateRequestPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
-                .encoder((payload, buffer) -> ConfigUpdateRequestPacket.STREAM_CODEC.encode(buffer, payload))
-                .decoder(buffer -> ConfigUpdateRequestPacket.STREAM_CODEC.decode(buffer))
+        CHANNEL.messageBuilder(ConfigBatchUpdateRequestPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((payload, buffer) -> ConfigBatchUpdateRequestPacket.STREAM_CODEC.encode(buffer, payload))
+                .decoder(buffer -> ConfigBatchUpdateRequestPacket.STREAM_CODEC.decode(buffer))
                 .consumerNetworkThread((payload, context) -> {
                     ServerPlayer player = context.getSender();
-                    context.enqueueWork(() -> ServerPayloadHandler.handleUpdateRequestPacket(payload, player));
+                    context.enqueueWork(() -> ServerPayloadHandler.handleBatchUpdateRequestPacket(payload, player));
                     context.setPacketHandled(true);
                 })
                 .add();

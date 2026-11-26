@@ -1,8 +1,8 @@
 package johnsmith.configoverhauled.api.factory;
 
 import com.mojang.serialization.Codec;
-import johnsmith.configoverhauled.api.Group;
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.Group;
+import johnsmith.configoverhauled.api.core.property.Property;
 
 /**
  * Functional interface responsible for instantiating configuration properties at runtime.

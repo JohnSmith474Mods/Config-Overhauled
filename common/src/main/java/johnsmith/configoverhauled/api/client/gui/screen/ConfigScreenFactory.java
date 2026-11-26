@@ -1,6 +1,6 @@
 package johnsmith.configoverhauled.api.client.gui.screen;
 
-import johnsmith.configoverhauled.api.ConfigManager;
+import johnsmith.configoverhauled.api.core.ConfigManager;
 import johnsmith.configoverhauled.api.client.gui.registry.WidgetRegistry;
 import johnsmith.configoverhauled.impl.client.gui.screen.DefaultConfigScreen;
 

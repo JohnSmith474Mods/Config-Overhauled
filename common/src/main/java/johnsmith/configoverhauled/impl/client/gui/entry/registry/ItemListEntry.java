@@ -1,6 +1,6 @@
 package johnsmith.configoverhauled.impl.client.gui.entry.registry;
 
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;

@@ -1,11 +1,13 @@
 package johnsmith.configoverhauled.impl.client.gui.entry;
 
+import java.util.ArrayList;
 import java.util.List;
 
-import johnsmith.configoverhauled.api.Property;
+import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
 import johnsmith.configoverhauled.impl.client.gui.popup.StringDetailPopup;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
@@ -22,12 +24,17 @@ public class StringEntry extends AbstractTextEntry<String> {
 
     @Override
     protected void setupEditBox(EditBox box) {
-        box.setResponder(s -> box.setTextColor(0xFFFFFFFF));
+        box.setResponder(s -> box.setTextColor(this.property.isValidValue(s) ? 0xFFFFFFFF : 0xFFFF0000));
     }
 
     @Override
     protected void applyInput(String input) {
-        this.setValue(input);
+        if (this.property.isValidValue(input)) {
+            this.setValue(input);
+            this.widget.setTextColor(0xFFFFFFFF);
+        } else {
+            this.restoreCurrentValue();
+        }
     }
 
     @Override
@@ -64,8 +71,12 @@ public class StringEntry extends AbstractTextEntry<String> {
         super.extractContent(guiGraphicsExtractor, mouseX, mouseY, isHovering, partialTick);
 
         if (this.widget.isMouseOver(mouseX, mouseY)) {
-            List<FormattedCharSequence> boundsTooltip = List.of(this.getContentPreview().getVisualOrderText());
-            this.parentScreen.setDeferredTooltip(boundsTooltip);
+            List<FormattedCharSequence> tooltip = new ArrayList<>(2);
+            tooltip.add(this.getContentPreview().getVisualOrderText());
+            this.property.validateValue(this.widget.getValue()).ifPresent(error ->
+                    tooltip.add(Component.literal(error).withStyle(ChatFormatting.RED).getVisualOrderText())
+            );
+            this.parentScreen.setDeferredTooltip(tooltip);
         }
     }
 }
