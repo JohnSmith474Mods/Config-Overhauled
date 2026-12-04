@@ -2,7 +2,7 @@
 
 Welcome to the Config Overhauled **2.0.0** Quickstart Guide!
 
-If you are new to the framework, we highly recommend reviewing the full documentation on our project [Wiki](https://github.com/JohnSmith474Mods/Config-Overhauled/wiki) or exploring the built-in **Interactive Curriculum** directly in-game (and in the bundled `johnsmith.configoverhauled.CurriculumConfig` sources/Javadoc).
+If you are new to the framework, we highly recommend reviewing the full documentation on our project [Wiki](https://johnsmith474mods.gitbook.io/config-overhauled) or exploring the built-in **Interactive Curriculum** directly in-game (and in the bundled `johnsmith.configoverhauled.CurriculumConfig` sources/Javadoc).
 
 If you are a seasoned user returning for a quick refresher or you just want to dive straight into the code, you're in the right place! Peruse the sections below to get your configuration setup up and running in a breeze.
 
