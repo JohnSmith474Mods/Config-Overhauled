@@ -2,7 +2,7 @@
 
 Welcome to the Config Overhauled Quickstart Guide!
 
-If you are new to the framework, we highly recommend reviewing the full documentation on our project [Wiki](https://github.com/JohnSmith474Mods/Config-Overhauled/wiki) first. It provides comprehensive explanations, advanced use cases, and everything you need to master the library's capabilities.
+If you are new to the framework, we highly recommend reviewing the full documentation on our project [Wiki](https://johnsmith474mods.gitbook.io/config-overhauled/1.0.x) first. It provides comprehensive explanations, advanced use cases, and everything you need to master the library's capabilities.
 
 If you are a seasoned user returning for a quick refresher or you just want to dive straight into the code, you're in the right place! Peruse the sections below to get your configuration setup up and running in a breeze.
 
