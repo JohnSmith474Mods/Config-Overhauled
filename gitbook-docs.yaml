@@ -6,13 +6,12 @@ site:
       key: v1-0-x
       title: 1.0.x
       path: 1.0.x
-      default: true
       content:
         directory: ./docs/1.0.x
     - type: space
       key: v2-0-x
       title: 2.0.x
       path: 2.0.x
-      draft: true
+      default: true
       content:
         directory: ./docs/2.0.x
