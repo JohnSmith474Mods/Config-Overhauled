@@ -2,11 +2,11 @@
 description: "Official developer documentation for Config Overhauled 2.0.0 — a unified MultiLoader configuration framework for Minecraft 26.1+ on Fabric, Forge, and NeoForge."
 ---
 
-# Welcome to Config Understood 2.0
+# Welcome to Config Understood
 
 <figure><img src="https://i.imgur.com/Ehc8xzQ.png" alt="Config Understood Banner"><figcaption></figcaption></figure>
 
-**Config Overhauled 2.0.0** is a cross-platform configuration library for **Minecraft 26.1+** (**Java 25**) targeting **Fabric**, **Forge**, and **NeoForge** from a single shared `:common` codebase. It pairs a strongly typed, fluent configuration API with transactional GUI editing, interactive mod landing pages, cross-mod property mirroring, client-side key bindings, atomic server synchronization, and pure-API custom extensibility.
+**Config Overhauled** is a cross-platform configuration library for **Minecraft 26.1+** (**Java 25**) targeting **Fabric**, **Forge**, and **NeoForge** from a single shared `:common` codebase. It pairs a strongly typed, fluent configuration API with transactional GUI editing, interactive mod landing pages, cross-mod property mirroring, client-side key bindings, atomic server synchronization, and pure-API custom extensibility.
 
 {% hint style="info" %}
 **Looking for the 1.x documentation?** Version 2.0.0 introduces a reorganized `api.*` package layout, multi-config containers, recursive sub-groups, transactional editing, and zero-boilerplate screen registration. See the [Migration Guide (1.x to 2.0)](Migration-from-1.x.md) for a step-by-step upgrade checklist.
