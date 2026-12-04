@@ -1,6 +1,6 @@
 # Table of contents
 
-* [Welcome to Config Understood 2.0](README.md)
+* [Welcome to Config Understood](README.md)
 
 ## Getting Started
 
