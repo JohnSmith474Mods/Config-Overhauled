@@ -5,6 +5,7 @@ import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.serialization.JavaOps;
@@ -17,6 +18,7 @@ import johnsmith.configoverhauled.api.registry.ConfigRegistry;
 import johnsmith.configoverhauled.impl.core.state.DefaultProperty;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
 import net.minecraft.network.chat.Component;
 
 import java.nio.charset.StandardCharsets;
@@ -31,6 +33,18 @@ public class ConfigDumpCommand extends AbstractDataGenCommand {
     public static final String FORMAT_JSON = "json";
     private static final List<String> SUPPORTED_FORMATS = List.of(FORMAT_TOML, FORMAT_JSON);
     private static final List<ConfigScope> SUPPORTED_SCOPES = List.of(ConfigScope.GLOBAL, ConfigScope.LEVEL);
+    private static final SuggestLiteralString FORMAT_SUGGESTION = new SuggestLiteralString(SUPPORTED_FORMATS);
+    private static final SuggestLiteralString SCOPE_SUGGESTION = new SuggestLiteralString(
+            SUPPORTED_SCOPES.stream().map(Enum::name).toList()
+    );
+
+    public static <S> SuggestionProvider<S> suggestFormatsProvider() {
+        return FORMAT_SUGGESTION.toBrigadier();
+    }
+
+    public static <S> SuggestionProvider<S> suggestScopesProvider() {
+        return SCOPE_SUGGESTION.toBrigadier();
+    }
 
     public static <S> CompletableFuture<Suggestions> suggestFormats(CommandContext<S> context, SuggestionsBuilder builder) {
         String remaining = builder.getRemainingLowerCase();

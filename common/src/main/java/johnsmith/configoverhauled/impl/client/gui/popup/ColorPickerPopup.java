@@ -121,7 +121,7 @@ public class ColorPickerPopup extends AbstractConfigPopup<Integer> {
 
     @Override
     protected void initContent(int left, int top, int width, int height) {
-        this.pickerSize = Mth.clamp(height - 4, 72, PICKER_SIZE);
+        this.pickerSize = Math.clamp(height - 4, 72, PICKER_SIZE);
         this.svLeft = left;
         this.svTop = top + 2;
 
@@ -588,7 +588,7 @@ public class ColorPickerPopup extends AbstractConfigPopup<Integer> {
             }
             if (this.isOverOldSwatch(mx, my)) {
                 this.setFocusedWidget(null);
-                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                 this.setWorkingColorFromPacked(this.originalValue, true);
                 this.inputsValid = true;
                 this.syncAllInputsFromWorkingColor();
@@ -624,14 +624,14 @@ public class ColorPickerPopup extends AbstractConfigPopup<Integer> {
 
     private void updateFromSvMouse(double mx, double my) {
         int denom = Math.max(1, this.pickerSize - 1);
-        this.saturation = Mth.clamp((float) (mx - this.svLeft) / (float) denom, 0.0f, 1.0f);
-        this.value = Mth.clamp(1.0f - (float) (my - this.svTop) / (float) denom, 0.0f, 1.0f);
+        this.saturation = Math.clamp((float) (mx - this.svLeft) / (float) denom, 0.0f, 1.0f);
+        this.value = Math.clamp(1.0f - (float) (my - this.svTop) / (float) denom, 0.0f, 1.0f);
         this.recomputePackedFromHsva();
     }
 
     private void updateFromHueMouse(double my) {
         int denom = Math.max(1, this.pickerSize - 1);
-        float ratio = Mth.clamp((float) (my - this.hueTop) / (float) denom, 0.0f, 1.0f);
+        float ratio = Math.clamp((float) (my - this.hueTop) / (float) denom, 0.0f, 1.0f);
         // Clamp slightly below 360 so red at bottom doesn't snap back to 0° visual jump
         this.hue = Math.min(359.9f, ratio * 360.0f);
         this.recomputePackedFromHsva();
@@ -639,8 +639,8 @@ public class ColorPickerPopup extends AbstractConfigPopup<Integer> {
 
     private void updateFromAlphaMouse(double my) {
         int denom = Math.max(1, this.pickerSize - 1);
-        float ratio = Mth.clamp(1.0f - (float) (my - this.alphaTop) / (float) denom, 0.0f, 1.0f);
-        this.alpha = Mth.clamp(Math.round(ratio * 255.0f), 0, 255);
+        float ratio = Math.clamp(1.0f - (float) (my - this.alphaTop) / (float) denom, 0.0f, 1.0f);
+        this.alpha = Math.clamp(Math.round(ratio * 255.0f), 0, 255);
         this.recomputePackedFromHsva();
     }
 
@@ -677,8 +677,8 @@ public class ColorPickerPopup extends AbstractConfigPopup<Integer> {
 
     private static int hsvToRgb(float h, float s, float v) {
         float hueNorm = ((h % 360.0f) + 360.0f) % 360.0f;
-        float sat = Mth.clamp(s, 0.0f, 1.0f);
-        float val = Mth.clamp(v, 0.0f, 1.0f);
+        float sat = Math.clamp(s, 0.0f, 1.0f);
+        float val = Math.clamp(v, 0.0f, 1.0f);
 
         float c = val * sat;
         float x = c * (1.0f - Math.abs((hueNorm / 60.0f) % 2.0f - 1.0f));
@@ -699,9 +699,9 @@ public class ColorPickerPopup extends AbstractConfigPopup<Integer> {
             r1 = c; g1 = 0.0f; b1 = x;
         }
 
-        int r = Mth.clamp(Math.round((r1 + m) * 255.0f), 0, 255);
-        int g = Mth.clamp(Math.round((g1 + m) * 255.0f), 0, 255);
-        int b = Mth.clamp(Math.round((b1 + m) * 255.0f), 0, 255);
+        int r = Math.clamp(Math.round((r1 + m) * 255.0f), 0, 255);
+        int g = Math.clamp(Math.round((g1 + m) * 255.0f), 0, 255);
+        int b = Math.clamp(Math.round((b1 + m) * 255.0f), 0, 255);
         return (r << 16) | (g << 8) | b;
     }
 

@@ -74,10 +74,10 @@ public final class IntRangeEntry extends AbstractOptionEntry<IntRange, Button> {
     }
 
     @Override
-    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, boolean isHovering, float partialTick) {
-        super.extractContent(guiGraphicsExtractor, mouseX, mouseY, isHovering, partialTick);
+    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, boolean isHovering) {
+        super.extractContent(guiGraphicsExtractor, isHovering);
 
-        if (this.widget.isMouseOver(mouseX, mouseY)) {
+        if (this.widget.isMouseOver(guiGraphicsExtractor.mouseX(), guiGraphicsExtractor.mouseY())) {
             IntRange current = this.property.get();
             IntRangeProperty prop = this.rangeProperty();
             List<FormattedCharSequence> lines = new ArrayList<>(3);

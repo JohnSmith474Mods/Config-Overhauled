@@ -61,10 +61,10 @@ public class EnumEntry<E extends Enum<E>> extends OptionEntry<E, CycleButton<E>>
     }
 
     @Override
-    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, boolean isHovering, float partialTick) {
-        super.extractContent(guiGraphicsExtractor, mouseX, mouseY, isHovering, partialTick);
+    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, boolean isHovering) {
+        super.extractContent(guiGraphicsExtractor, isHovering);
 
-        if (this.widget.isMouseOver(mouseX, mouseY)) {
+        if (this.widget.isMouseOver(guiGraphicsExtractor.mouseX(), guiGraphicsExtractor.mouseY())) {
             List<FormattedCharSequence> boundsTooltip = List.of(this.getValueRange().getVisualOrderText());
             this.parentScreen.setDeferredTooltip(boundsTooltip);
         }

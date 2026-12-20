@@ -1,6 +1,6 @@
 package johnsmith.configoverhauled.api.client.gui;
 
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -160,7 +160,7 @@ public final class SafeIconRenderer {
             return RenderableIcon.EMPTY;
         }
         return (graphics, x, y) -> graphics.blit(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 texture,
                 x,
                 y,

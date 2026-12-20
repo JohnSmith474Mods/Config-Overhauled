@@ -99,8 +99,10 @@ public class RegistrySelectionScreen<T> extends AbstractRegistrySelectionScreen<
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(guiGraphicsExtractor, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphicsExtractor) {
+        int mouseX = guiGraphicsExtractor.mouseX();
+        int mouseY = guiGraphicsExtractor.mouseY();
+        super.extractRenderState(guiGraphicsExtractor);
         this.extractHeader(guiGraphicsExtractor);
 
         if (this.currentSelection != null) {

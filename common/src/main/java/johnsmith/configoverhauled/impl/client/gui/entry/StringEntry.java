@@ -67,10 +67,10 @@ public class StringEntry extends AbstractTextEntry<String> {
     }
 
     @Override
-    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, boolean isHovering, float partialTick) {
-        super.extractContent(guiGraphicsExtractor, mouseX, mouseY, isHovering, partialTick);
+    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, boolean isHovering) {
+        super.extractContent(guiGraphicsExtractor, isHovering);
 
-        if (this.widget.isMouseOver(mouseX, mouseY)) {
+        if (this.widget.isMouseOver(guiGraphicsExtractor.mouseX(), guiGraphicsExtractor.mouseY())) {
             List<FormattedCharSequence> tooltip = new ArrayList<>(2);
             tooltip.add(this.getContentPreview().getVisualOrderText());
             this.property.validateValue(this.widget.getValue()).ifPresent(error ->

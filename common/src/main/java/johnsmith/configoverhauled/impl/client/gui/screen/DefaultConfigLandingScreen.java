@@ -30,13 +30,14 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
@@ -81,6 +82,8 @@ public class DefaultConfigLandingScreen extends Screen {
     private static final Identifier SELECT_HIGHLIGHTED_SPRITE = Identifier.withDefaultNamespace("transferable_list/select_highlighted");
     private static final Identifier MENU_LIST_BACKGROUND = Identifier.withDefaultNamespace("textures/gui/menu_list_background.png");
     private static final Identifier INWORLD_MENU_LIST_BACKGROUND = Identifier.withDefaultNamespace("textures/gui/inworld_menu_list_background.png");
+    private static final Identifier INWORLD_HEADER_SEPARATOR = Identifier.withDefaultNamespace("textures/gui/inworld_header_separator.png");
+    private static final Identifier INWORLD_FOOTER_SEPARATOR = Identifier.withDefaultNamespace("textures/gui/inworld_footer_separator.png");
     private static final Identifier BUNDLED_CONFIG_FALLBACK_TEXTURE = Identifier.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/default_config_icon.png");
     private static final Identifier BUNDLED_CATEGORY_FALLBACK_TEXTURE = Identifier.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/default_category_icon.png");
 
@@ -282,7 +285,7 @@ public class DefaultConfigLandingScreen extends Screen {
         this.splitTop = this.headerTop + this.headerHeight + PANEL_GAP;
         this.splitBottom = Math.max(this.splitTop + 90, this.height - FOOTER_HEIGHT - PANEL_GAP);
 
-        this.leftColWidth = Mth.clamp((int) (this.contentWidth * 0.38f), 140, 190);
+        this.leftColWidth = Math.clamp((int) (this.contentWidth * 0.38f), 140, 190);
         this.leftColX = this.contentLeft;
         this.leftSearchY = this.splitBottom - SEARCH_ROW_HEIGHT;
         this.leftPanelTop = this.splitTop;
@@ -596,7 +599,7 @@ public class DefaultConfigLandingScreen extends Screen {
             int rightInnerRight = this.rightPaneX + this.rightPaneWidth - PANEL_PADDING;
             boolean hasDevManifest = this.devEnvironment && this.selected != null && this.selected.manifestKey() != null;
             if (this.rightEditButton != null) {
-                this.rightEditButton.visible = hasDevManifest;
+                this.rightEditButton.setVisible(hasDevManifest);
                 this.rightEditButton.active = hasDevManifest;
                 this.rightHeaderButtonsLeft = hasDevManifest ? this.rightEditButton.getX() : rightInnerRight;
             } else {
@@ -1004,7 +1007,7 @@ public class DefaultConfigLandingScreen extends Screen {
     }
 
     private void clampLeftScroll() {
-        this.leftScrollAmount = Mth.clamp(this.leftScrollAmount, 0.0, this.getMaxLeftScroll());
+        this.leftScrollAmount = Math.clamp(this.leftScrollAmount, 0.0, this.getMaxLeftScroll());
     }
 
     private void renderNavIcon(GuiGraphicsExtractor guiGraphics, NavItem item, int iconX, int iconY) {
@@ -1014,7 +1017,7 @@ public class DefaultConfigLandingScreen extends Screen {
         }
 
         Identifier texture = this.resolveSafeTexture(item);
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, texture, iconX, iconY, 0.0F, 0.0F, ICON_BOX_SIZE, ICON_BOX_SIZE, 16, 16, 16, 16);
+        guiGraphics.blit(GuiPipeline.TEXTURED, texture, iconX, iconY, 0.0F, 0.0F, ICON_BOX_SIZE, ICON_BOX_SIZE, 16, 16, 16, 16);
     }
 
     private boolean tryRenderItemIconInWorld(GuiGraphicsExtractor guiGraphics, NavItem item, int drawX, int drawY) {
@@ -1169,7 +1172,7 @@ public class DefaultConfigLandingScreen extends Screen {
         if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             NavRowHit hit = this.hitTestNavRow(event.x(), event.y());
             if (hit != null && !hit.item().isCategory() && hit.item().hasChildren()) {
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                 this.toggleConfigCollapsed(hit.item().container());
                 return true;
             }
@@ -1189,7 +1192,7 @@ public class DefaultConfigLandingScreen extends Screen {
 
             NavRowHit hit = this.hitTestNavRow(event.x(), event.y());
             if (hit != null) {
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 
                 // 1. Clicking the icon/transfer arrow directly opens the config or category
                 if (hit.isOnIcon(event.x(), event.y())) {
@@ -1271,8 +1274,8 @@ public class DefaultConfigLandingScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(guiGraphics, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor guiGraphics) {
+        super.extractBackground(guiGraphics);
 
         // Header panel backdrop
         this.extractVanillaPanel(guiGraphics, this.contentLeft, this.headerTop, this.contentWidth, this.headerHeight);
@@ -1289,16 +1292,18 @@ public class DefaultConfigLandingScreen extends Screen {
     private void extractVanillaPanel(GuiGraphicsExtractor guiGraphics, int x, int y, int width, int height) {
         boolean inWorld = this.minecraft != null && this.minecraft.level != null;
         Identifier listBg = inWorld ? INWORLD_MENU_LIST_BACKGROUND : MENU_LIST_BACKGROUND;
-        Identifier headerSep = inWorld ? Screen.INWORLD_HEADER_SEPARATOR : Screen.HEADER_SEPARATOR;
-        Identifier footerSep = inWorld ? Screen.INWORLD_FOOTER_SEPARATOR : Screen.FOOTER_SEPARATOR;
+        Identifier headerSep = inWorld ? INWORLD_HEADER_SEPARATOR : Screen.HEADER_SEPARATOR;
+        Identifier footerSep = inWorld ? INWORLD_FOOTER_SEPARATOR : Screen.FOOTER_SEPARATOR;
 
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, listBg, x, y, (float) (x + width), (float) (y + height), width, height, 32, 32);
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, headerSep, x, y - 2, 0.0F, 0.0F, width, 2, 32, 2);
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, footerSep, x, y + height, 0.0F, 0.0F, width, 2, 32, 2);
+        guiGraphics.blit(GuiPipeline.TEXTURED, listBg, x, y, (float) (x + width), (float) (y + height), width, height, 32, 32);
+        guiGraphics.blit(GuiPipeline.TEXTURED, headerSep, x, y - 2, 0.0F, 0.0F, width, 2, 32, 2);
+        guiGraphics.blit(GuiPipeline.TEXTURED, footerSep, x, y + height, 0.0F, 0.0F, width, 2, 32, 2);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
         this.deferredTooltip = null;
 
         boolean mentionPopupOpen = this.devEnvironment && this.devEditing
@@ -1307,7 +1312,11 @@ public class DefaultConfigLandingScreen extends Screen {
         int bgMouseX = mentionPopupOpen ? -1 : mouseX;
         int bgMouseY = mentionPopupOpen ? -1 : mouseY;
 
-        super.extractRenderState(guiGraphics, bgMouseX, bgMouseY, partialTick);
+        if (mentionPopupOpen) {
+            guiGraphics.extractWithoutMouse(() -> super.extractRenderState(guiGraphics));
+        } else {
+            super.extractRenderState(guiGraphics);
+        }
 
         this.renderHeaderPanel(guiGraphics, bgMouseX, bgMouseY);
         this.renderLeftNavigationPanel(guiGraphics, bgMouseX, bgMouseY);
@@ -1338,7 +1347,7 @@ public class DefaultConfigLandingScreen extends Screen {
         if (this.modIcon != null) {
             int drawSize = 24;
             guiGraphics.blit(
-                    RenderPipelines.GUI_TEXTURED,
+                    GuiPipeline.TEXTURED,
                     this.modIcon.texture(),
                     cursorX,
                     titleTop,
@@ -1519,7 +1528,7 @@ public class DefaultConfigLandingScreen extends Screen {
             int ax = pendingArrowOverlay.iconX();
             int ay = pendingArrowOverlay.iconY();
             Identifier arrowSprite = pendingArrowHighlighted ? SELECT_HIGHLIGHTED_SPRITE : SELECT_SPRITE;
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, arrowSprite, ax, ay, ICON_BOX_SIZE, ICON_BOX_SIZE);
+            guiGraphics.blitSprite(GuiPipeline.TEXTURED, arrowSprite, ax, ay, ICON_BOX_SIZE, ICON_BOX_SIZE);
         }
 
         guiGraphics.disableScissor();
@@ -1881,9 +1890,9 @@ public class DefaultConfigLandingScreen extends Screen {
         }
 
         @Override
-        public @NotNull NarrationPriority narrationPriority() {
+        public @NotNull NarrationPriority narrationPriority(@NotNull NarrationTrigger trigger) {
             NavRowWidget activeRow = this.findHighestPriorityRow();
-            return activeRow != null ? activeRow.narrationPriority() : NarrationPriority.NONE;
+            return activeRow != null ? activeRow.narrationPriority(trigger) : NarrationPriority.NONE;
         }
 
         @Override
@@ -1937,7 +1946,7 @@ public class DefaultConfigLandingScreen extends Screen {
             if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER || key == InputConstants.KEY_SPACE) {
                 ConfigNavigationTarget target = this.item.navigationTarget();
                 if (target.isAvailable(DefaultConfigLandingScreen.this.isIngame())) {
-                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                     DefaultConfigLandingScreen.this.navigateToTarget(target);
                 }
                 return true;
@@ -1962,7 +1971,7 @@ public class DefaultConfigLandingScreen extends Screen {
             }
             if (key == InputConstants.KEY_LEFT) {
                 if (!this.item.isCategory() && this.item.hasChildren() && !this.item.collapsed()) {
-                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                     DefaultConfigLandingScreen.this.toggleConfigCollapsed(this.item.container());
                     DefaultConfigLandingScreen.this.triggerImmediateNarration(true);
                     return true;
@@ -1978,7 +1987,7 @@ public class DefaultConfigLandingScreen extends Screen {
             }
             if (key == InputConstants.KEY_RIGHT) {
                 if (!this.item.isCategory() && this.item.hasChildren() && this.item.collapsed()) {
-                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                     DefaultConfigLandingScreen.this.toggleConfigCollapsed(this.item.container());
                     DefaultConfigLandingScreen.this.triggerImmediateNarration(true);
                     return true;
@@ -2005,11 +2014,8 @@ public class DefaultConfigLandingScreen extends Screen {
         }
 
         @Override
-        public @NotNull NarrationPriority narrationPriority() {
-            if (this.focused) {
-                return NarrationPriority.FOCUSED;
-            }
-            return this.hovered ? NarrationPriority.HOVERED : NarrationPriority.NONE;
+        public @NotNull NarrationPriority narrationPriority(@NotNull NarrationTrigger trigger) {
+            return NarrationPriority.of(this.focused, this.hovered, trigger);
         }
 
         @Override

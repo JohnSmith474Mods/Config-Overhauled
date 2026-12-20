@@ -44,8 +44,8 @@ public class ReloadNotificationScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(guiGraphicsExtractor, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphicsExtractor) {
+        super.extractRenderState(guiGraphicsExtractor);
         guiGraphicsExtractor.centeredText(this.font, this.title, this.width / 2, this.height / 2 - 70, 0xFFFFFF);
     }
 

@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import johnsmith.configoverhauled.Config;
@@ -11,6 +13,8 @@ import johnsmith.configoverhauled.Constants;
 import johnsmith.configoverhauled.api.core.ConfigManager;
 import johnsmith.configoverhauled.api.registry.ConfigRegistry;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.suggestions.SerializableCustomSuggestion;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -30,6 +34,14 @@ public abstract class AbstractDataGenCommand {
     protected static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     protected static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss");
 
+    public static <S> SuggestionProvider<S> clientSuggestion(SuggestionContext.Provider provider) {
+        return new ClientCustomSuggestion(provider).toBrigadier();
+    }
+
+    public static <S> SuggestionProvider<S> suggestModIdsProvider() {
+        return clientSuggestion(AbstractDataGenCommand::suggestModIds);
+    }
+
     public static <S> CompletableFuture<Suggestions> suggestModIds(CommandContext<S> context, SuggestionsBuilder builder) {
         String remaining = builder.getRemainingLowerCase();
         for (String modId : ConfigRegistry.getDependentModIDs()) {
@@ -38,6 +50,18 @@ public abstract class AbstractDataGenCommand {
             }
         }
         return builder.buildFuture();
+    }
+
+    private record ClientCustomSuggestion(SuggestionContext.Provider provider) implements SerializableCustomSuggestion {
+        @Override
+        public CompletableFuture<Suggestions> generate(CommandContext<? extends SuggestionContext> context, SuggestionsBuilder builder) throws CommandSyntaxException {
+            return this.provider.getSuggestions(context, builder);
+        }
+
+        @Override
+        public Type<? extends SerializableCustomSuggestion> type() {
+            return null;
+        }
     }
 
     @FunctionalInterface

@@ -41,12 +41,12 @@ public abstract class AbstractButtonOptionEntry<T> extends AbstractOptionEntry<T
     }
 
     @Override
-    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean isHovering, float partialTick) {
+    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphics, boolean isHovering) {
         if (!this.widgetInitialized) {
             this.parentScreen.getEditSession().runScoped(this::updateWidgetValue);
             this.widgetInitialized = true;
         }
-        super.extractContent(guiGraphics, mouseX, mouseY, isHovering, partialTick);
+        super.extractContent(guiGraphics, isHovering);
     }
 
     @Override

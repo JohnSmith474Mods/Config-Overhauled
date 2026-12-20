@@ -11,6 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -230,8 +231,8 @@ public final class GuidedManifestEditor implements NarratableEntry {
     }
 
     @Override
-    public @NotNull NarrationPriority narrationPriority() {
-        return this.focused ? NarrationPriority.FOCUSED : NarrationPriority.NONE;
+    public @NotNull NarrationPriority narrationPriority(@NotNull NarrationTrigger trigger) {
+        return NarrationPriority.of(this.focused, false, trigger);
     }
 
     @Override
@@ -880,7 +881,7 @@ public final class GuidedManifestEditor implements NarratableEntry {
 
     private void moveCursorVertically(int deltaLine, boolean shift) {
         int curLine = this.findLineForCursor(this.cursor);
-        int targetLine = Mth.clamp(curLine + deltaLine, 0, Math.max(0, this.lineStartToken.size() - 1));
+        int targetLine = Math.clamp(curLine + deltaLine, 0, Math.max(0, this.lineStartToken.size() - 1));
         if (targetLine == curLine) {
             return;
         }
@@ -922,7 +923,7 @@ public final class GuidedManifestEditor implements NarratableEntry {
         int relX = (int) Math.round(mouseX - innerX);
         int relY = (int) Math.round(mouseY - innerY + this.scrollAmount);
 
-        int targetLine = Mth.clamp(relY / Math.max(1, lineStep), 0, Math.max(0, this.lineStartToken.size() - 1));
+        int targetLine = Math.clamp(relY / Math.max(1, lineStep), 0, Math.max(0, this.lineStartToken.size() - 1));
         int bestToken = this.lineStartToken.get(targetLine);
         int bestDist = Math.abs(relX);
 
@@ -950,7 +951,7 @@ public final class GuidedManifestEditor implements NarratableEntry {
     }
 
     private void clampScroll() {
-        this.scrollAmount = Mth.clamp(this.scrollAmount, 0.0, this.getMaxScroll());
+        this.scrollAmount = Math.clamp(this.scrollAmount, 0.0, this.getMaxScroll());
     }
 
     private void ensureCursorVisible() {

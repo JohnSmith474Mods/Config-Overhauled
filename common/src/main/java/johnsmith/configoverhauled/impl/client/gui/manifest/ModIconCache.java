@@ -7,7 +7,8 @@ import johnsmith.configoverhauled.api.core.ConfigManager;
 import johnsmith.configoverhauled.impl.platform.Services;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
@@ -99,16 +100,14 @@ public final class ModIconCache {
         if (bytesOpt.isEmpty() || bytesOpt.get().length == 0) {
             return Optional.empty();
         }
-        try (ByteArrayInputStream in = new ByteArrayInputStream(bytesOpt.get())) {
-            NativeImage image = NativeImage.read(in);
+        try (ByteArrayInputStream in = new ByteArrayInputStream(bytesOpt.get());
+             NativeImage image = NativeImage.read(in)) {
             int width = image.getWidth();
             int height = image.getHeight();
             if (width <= 0 || height <= 0) {
-                image.close();
                 return Optional.empty();
             }
             if (width != height) {
-                image.close();
                 String warnMsg = "Platform mod icon for mod '{}' does not have square dimensions ({}x{}). "
                         + "Omitting mod icon on landing page; call ConfigManager.setModIcon(Identifier) with a 1:1 square texture to display one.";
                 if (manager != null) {
@@ -121,8 +120,8 @@ public final class ModIconCache {
 
             String safePath = "mod_icon/" + modId.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
             Identifier textureId = Identifier.fromNamespaceAndPath(Constants.MOD_ID, safePath);
-            DynamicTexture dynamicTexture = new DynamicTexture(() -> textureId.toString(), image);
-            Minecraft.getInstance().getTextureManager().register(textureId, dynamicTexture);
+            TextureResources textureResources = TextureResources.from2dImage(() -> textureId.toString(), image);
+            Minecraft.getInstance().getTextureManager().registerProvider(textureId, new ExternalTextureProvider(textureResources));
             return Optional.of(new ModIcon(textureId, width, height));
         } catch (IOException | RuntimeException e) {
             Constants.LOG.debug("Unable to decode mod icon for '{}': {}", modId, e.getMessage());

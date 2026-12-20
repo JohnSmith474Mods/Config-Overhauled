@@ -1,4 +1,4 @@
-# Quickstart Guide 26.3
+# Quickstart Guide 26.4
 
 Welcome to the Config Overhauled **2.0.0** Quickstart Guide!
 
@@ -8,7 +8,7 @@ If you are a seasoned user returning for a quick refresher or you just want to d
 
 ### Installation
 
-Add the Modrinth Maven repository and the library dependency to `build.gradle`. Replace `[MOD_VERSION]`, `[GAME_VERSION]`, and `[PLATFORM]` (e.g., `2.0.0+26.3-fabric`, `2.0.0+26.3-neoforge`, or `2.0.0+26.3-forge`) with the target release version.
+Add the Modrinth Maven repository and the library dependency to `build.gradle`. Replace `[MOD_VERSION]`, `[GAME_VERSION]`, and `[PLATFORM]` (e.g., `2.0.0+26.4-fabric`, `2.0.0+26.4-neoforge`, or `2.0.0+26.4-forge`) with the target release version.
 
 ```groovy
 repositories {

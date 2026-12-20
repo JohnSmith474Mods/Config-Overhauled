@@ -16,7 +16,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
@@ -280,7 +280,7 @@ public class ConfigList extends ContainerObjectSelectionList<AbstractConfigEntry
                 this.smoothScrollStart = startScroll;
                 this.smoothScrollTarget = targetScroll;
                 this.smoothScrollStartMs = -1L;
-                this.smoothScrollDurationMs = Math.round(Mth.clamp(
+                this.smoothScrollDurationMs = Math.round(Math.clamp(
                         240.0 + delta * 1.4,
                         SMOOTH_SCROLL_MIN_DURATION_MS,
                         SMOOTH_SCROLL_MAX_DURATION_MS
@@ -487,9 +487,9 @@ public class ConfigList extends ContainerObjectSelectionList<AbstractConfigEntry
         // render only the bottom footer separator matching Key Binds / vanilla selection lists.
         Identifier footerSeparator = this.minecraft.level == null
                 ? Screen.FOOTER_SEPARATOR
-                : Screen.INWORLD_FOOTER_SEPARATOR;
+                : Identifier.withDefaultNamespace("textures/gui/inworld_footer_separator.png");
         guiGraphicsExtractor.blit(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 footerSeparator,
                 this.getX(),
                 this.getBottom(),

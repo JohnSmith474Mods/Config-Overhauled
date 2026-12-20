@@ -205,12 +205,12 @@ public class NumericDetailPopup<T extends Number & Comparable<T>> extends TextDe
         if (max <= min) {
             return 0.0;
         }
-        return Mth.clamp((value.doubleValue() - min) / (max - min), 0.0, 1.0);
+        return Math.clamp((value.doubleValue() - min) / (max - min), 0.0, 1.0);
     }
 
     @SuppressWarnings("unchecked")
     private T mapRatioToValue(double ratio) {
-        double clampedRatio = Mth.clamp(ratio, 0.0, 1.0);
+        double clampedRatio = Math.clamp(ratio, 0.0, 1.0);
         T lower = this.boundedProperty.lowerBound();
         T upper = this.boundedProperty.upperBound();
         double min = lower.doubleValue();
@@ -307,7 +307,7 @@ public class NumericDetailPopup<T extends Number & Comparable<T>> extends TextDe
 
     private final class NumericSlider extends AbstractSliderButton {
         private NumericSlider(int x, int y, int width, int height, double initialRatio) {
-            super(x, y, width, height, Component.empty(), Mth.clamp(initialRatio, 0.0, 1.0));
+            super(x, y, width, height, Component.empty(), Math.clamp(initialRatio, 0.0, 1.0));
             this.updateMessage();
         }
 

@@ -480,14 +480,19 @@ public abstract class AbstractConfigScreen extends Screen implements ConfigScree
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphicsExtractor) {
         this.editSession.runScoped(() -> {
+            int mouseX = guiGraphicsExtractor.mouseX();
+            int mouseY = guiGraphicsExtractor.mouseY();
+            float partialTick = guiGraphicsExtractor.partialTicks();
             boolean popupOpen = this.activePopup != null;
-            int bgMouseX = popupOpen ? -1 : mouseX;
-            int bgMouseY = popupOpen ? -1 : mouseY;
 
             // Execute the standard render pipeline (draws background, lists, and widgets)
-            super.extractRenderState(guiGraphicsExtractor, bgMouseX, bgMouseY, partialTick);
+            if (popupOpen) {
+                guiGraphicsExtractor.extractWithoutMouse(() -> super.extractRenderState(guiGraphicsExtractor));
+            } else {
+                super.extractRenderState(guiGraphicsExtractor);
+            }
 
             if (popupOpen) {
                 if (this.lastPopupWidth != this.width || this.lastPopupHeight != this.height) {

@@ -1,8 +1,5 @@
 package johnsmith.configoverhauled.client.event;
 
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
-
 import johnsmith.configoverhauled.Constants;
 import johnsmith.configoverhauled.api.core.ConfigManager;
 import johnsmith.configoverhauled.api.registry.ConfigRegistry;
@@ -14,6 +11,8 @@ import johnsmith.configoverhauled.impl.network.client.ClientEventHandler;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.StringArgument;
 
 import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -54,31 +53,31 @@ public class ForgeClientEvents {
     public static void onClientCommands(RegisterClientCommandsEvent event) {
         event.getDispatcher().register(Commands.literal(Constants.COMMAND_ROOT)
                 .then(Commands.literal(Constants.COMMAND_LOCALIZATION)
-                        .then(Commands.argument(Constants.ARG_MOD_ID, StringArgumentType.word())
-                                .suggests(AbstractDataGenCommand::suggestModIds)
+                        .then(Commands.argument(Constants.ARG_MOD_ID, StringArgument.word())
+                                .suggests(AbstractDataGenCommand.suggestModIdsProvider())
                                 .executes(context -> {
-                                    String modId = StringArgumentType.getString(context, Constants.ARG_MOD_ID);
+                                    String modId = StringArgument.getString(context, Constants.ARG_MOD_ID);
                                     context.getSource().sendSystemMessage(ConfigLangGenCommand.executeLang(modId, true));
                                     return 1;
                                 })
-                                .then(Commands.argument(Constants.ARG_ONLY_MISSING_ENTRIES, BoolArgumentType.bool())
+                                .then(Commands.argument(Constants.ARG_ONLY_MISSING_ENTRIES, BooleanArgument.bool())
                                         .executes(context -> {
-                                            String modId = StringArgumentType.getString(context, Constants.ARG_MOD_ID);
-                                            boolean onlyMissing = BoolArgumentType.getBool(context, Constants.ARG_ONLY_MISSING_ENTRIES);
+                                            String modId = StringArgument.getString(context, Constants.ARG_MOD_ID);
+                                            boolean onlyMissing = BooleanArgument.getBool(context, Constants.ARG_ONLY_MISSING_ENTRIES);
                                             context.getSource().sendSystemMessage(ConfigLangGenCommand.executeLang(modId, onlyMissing));
                                             return 1;
                                         }))))
                 .then(Commands.literal(Constants.COMMAND_DUMP)
-                        .then(Commands.argument(Constants.ARG_MOD_ID, StringArgumentType.word())
-                                .suggests(AbstractDataGenCommand::suggestModIds)
-                                .then(Commands.argument(Constants.ARG_FORMAT, StringArgumentType.word())
-                                        .suggests(ConfigDumpCommand::suggestFormats)
-                                        .then(Commands.argument(Constants.ARG_SCOPE, StringArgumentType.word())
-                                                .suggests(ConfigDumpCommand::suggestScopes)
+                        .then(Commands.argument(Constants.ARG_MOD_ID, StringArgument.word())
+                                .suggests(AbstractDataGenCommand.suggestModIdsProvider())
+                                .then(Commands.argument(Constants.ARG_FORMAT, StringArgument.word())
+                                        .suggests(ConfigDumpCommand.suggestFormatsProvider())
+                                        .then(Commands.argument(Constants.ARG_SCOPE, StringArgument.word())
+                                                .suggests(ConfigDumpCommand.suggestScopesProvider())
                                                 .executes(context -> {
-                                                    String modId = StringArgumentType.getString(context, Constants.ARG_MOD_ID);
-                                                    String format = StringArgumentType.getString(context, Constants.ARG_FORMAT);
-                                                    String scope = StringArgumentType.getString(context, Constants.ARG_SCOPE);
+                                                    String modId = StringArgument.getString(context, Constants.ARG_MOD_ID);
+                                                    String format = StringArgument.getString(context, Constants.ARG_FORMAT);
+                                                    String scope = StringArgument.getString(context, Constants.ARG_SCOPE);
                                                     context.getSource().sendSystemMessage(ConfigDumpCommand.executeDump(modId, format, scope));
                                                     return 1;
                                                 }))))));

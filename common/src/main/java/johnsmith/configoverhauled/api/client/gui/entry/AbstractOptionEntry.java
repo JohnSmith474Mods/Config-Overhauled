@@ -25,7 +25,8 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.narration.NarrationTrigger;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -430,7 +431,7 @@ public abstract class AbstractOptionEntry<T, W extends AbstractWidget> extends A
         int iconY = button.getY() + (button.getHeight() - ICON_TEXTURE_SIZE) / 2;
         if (button.active) {
             guiGraphics.blit(
-                    RenderPipelines.GUI_TEXTURED,
+                    GuiPipeline.TEXTURED,
                     icon,
                     iconX + 1,
                     iconY + 1,
@@ -442,9 +443,9 @@ public abstract class AbstractOptionEntry<T, W extends AbstractWidget> extends A
                     ICON_TEXTURE_SIZE,
                     0x66000000
             );
-            int tint = button.isHoveredOrFocused() ? 0xFFFFFFA0 : 0xFFE0E0E0;
+            int tint = (button.isHovered() || button.isFocused()) ? 0xFFFFFFA0 : 0xFFE0E0E0;
             guiGraphics.blit(
-                    RenderPipelines.GUI_TEXTURED,
+                    GuiPipeline.TEXTURED,
                     icon,
                     iconX,
                     iconY,
@@ -458,7 +459,7 @@ public abstract class AbstractOptionEntry<T, W extends AbstractWidget> extends A
             );
         } else {
             guiGraphics.blit(
-                    RenderPipelines.GUI_TEXTURED,
+                    GuiPipeline.TEXTURED,
                     icon,
                     iconX,
                     iconY,
@@ -474,7 +475,9 @@ public abstract class AbstractOptionEntry<T, W extends AbstractWidget> extends A
     }
 
     @Override
-    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, boolean isHovering, float partialTick) {
+    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, boolean isHovering) {
+        int mouseX = guiGraphicsExtractor.mouseX();
+        int mouseY = guiGraphicsExtractor.mouseY();
         int y = this.getY() + (this.getHeight() - ICON_BUTTON_SIZE) / 2;
 
         if (this.isStaged()) {
@@ -489,11 +492,11 @@ public abstract class AbstractOptionEntry<T, W extends AbstractWidget> extends A
         int revertX = resetX - 2 - ICON_BUTTON_SIZE;
 
         this.revertButton.setPosition(revertX, y);
-        this.revertButton.extractRenderState(guiGraphicsExtractor, mouseX, mouseY, partialTick);
+        this.revertButton.extractRenderState(guiGraphicsExtractor);
         extractButtonIcon(guiGraphicsExtractor, this.revertButton, REVERT_ICON);
 
         this.resetButton.setPosition(resetX, y);
-        this.resetButton.extractRenderState(guiGraphicsExtractor, mouseX, mouseY, partialTick);
+        this.resetButton.extractRenderState(guiGraphicsExtractor);
         extractButtonIcon(guiGraphicsExtractor, this.resetButton, RESET_ICON);
 
         int widgetWidth = 75;
@@ -502,13 +505,13 @@ public abstract class AbstractOptionEntry<T, W extends AbstractWidget> extends A
         this.widget.setX(widgetX);
         this.widget.setY(y);
         this.widget.setWidth(widgetWidth);
-        this.widget.extractRenderState(guiGraphicsExtractor, mouseX, mouseY, partialTick);
+        this.widget.extractRenderState(guiGraphicsExtractor);
 
         boolean overDetailButton = false;
         if (this.detailButton != null) {
             int detailX = widgetX - 4 - ICON_BUTTON_SIZE;
             this.detailButton.setPosition(detailX, y);
-            this.detailButton.extractRenderState(guiGraphicsExtractor, mouseX, mouseY, partialTick);
+            this.detailButton.extractRenderState(guiGraphicsExtractor);
             Identifier detailIcon = this.getDetailButtonIcon();
             if (detailIcon != null) {
                 extractButtonIcon(guiGraphicsExtractor, this.detailButton, detailIcon);
@@ -603,8 +606,8 @@ public abstract class AbstractOptionEntry<T, W extends AbstractWidget> extends A
         }
 
         @Override
-        public @NotNull NarrationPriority narrationPriority() {
-            return this.delegate.narrationPriority();
+        public @NotNull NarrationPriority narrationPriority(@NotNull NarrationTrigger trigger) {
+            return this.delegate.narrationPriority(trigger);
         }
 
         @Override

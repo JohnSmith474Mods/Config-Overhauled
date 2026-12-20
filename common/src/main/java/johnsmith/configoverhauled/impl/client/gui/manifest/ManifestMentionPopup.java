@@ -309,7 +309,7 @@ public final class ManifestMentionPopup {
             this.selectedIndex = Math.max(0, this.filtered.size() - 1);
         }
         int maxScroll = Math.max(0, this.filtered.size() - MAX_VISIBLE_ROWS);
-        this.scrollOffset = Mth.clamp(this.scrollOffset, 0, maxScroll);
+        this.scrollOffset = Math.clamp(this.scrollOffset, 0, maxScroll);
     }
 
     public boolean keyPressed(KeyEvent event) {
@@ -341,7 +341,7 @@ public final class ManifestMentionPopup {
             if (!this.filtered.isEmpty() && this.selectedIndex >= 0 && this.selectedIndex < this.filtered.size()) {
                 Candidate chosen = this.filtered.get(this.selectedIndex);
                 this.close();
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                 this.onSelect.accept(chosen);
                 return true;
             }
@@ -387,7 +387,7 @@ public final class ManifestMentionPopup {
                 this.selectedIndex = 0;
                 this.scrollOffset = 0;
                 this.applyFilter();
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
             }
             return true;
         }
@@ -400,7 +400,7 @@ public final class ManifestMentionPopup {
             if (rowIdx >= 0 && rowIdx < this.filtered.size()) {
                 Candidate chosen = this.filtered.get(rowIdx);
                 this.close();
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                 this.onSelect.accept(chosen);
                 return true;
             }
@@ -414,7 +414,7 @@ public final class ManifestMentionPopup {
         }
         int maxScroll = Math.max(0, this.filtered.size() - MAX_VISIBLE_ROWS);
         if (maxScroll > 0) {
-            this.scrollOffset = Mth.clamp(this.scrollOffset + (scrollY > 0 ? -1 : 1), 0, maxScroll);
+            this.scrollOffset = Math.clamp(this.scrollOffset + (scrollY > 0 ? -1 : 1), 0, maxScroll);
         }
         return true;
     }
@@ -440,7 +440,7 @@ public final class ManifestMentionPopup {
         this.popupW = Math.min(POPUP_WIDTH, Math.max(140, screenWidth - 16));
         this.popupH = 1 + TAB_BAR_HEIGHT + 1 + visibleRows * ROW_HEIGHT + 2;
 
-        this.popupX = Mth.clamp(this.anchorX, 6, Math.max(6, screenWidth - this.popupW - 6));
+        this.popupX = Math.clamp(this.anchorX, 6, Math.max(6, screenWidth - this.popupW - 6));
         int belowY = this.anchorY + this.anchorLineHeight + 2;
         if (belowY + this.popupH <= screenHeight - 6) {
             this.popupY = belowY;

@@ -363,21 +363,12 @@ public final class KeyBindHelper {
                 return false;
             }
             if (key.getType() == InputConstants.Type.MOUSE) {
-                MouseHandler mouse = mc.mouseHandler;
-                if (mouse == null) {
+                int button = key.getValue();
+                if (button < 1 || button > 31) {
                     return false;
                 }
-                int button = key.getValue();
-                if (button == InputConstants.MOUSE_BUTTON_LEFT) {
-                    return mouse.isLeftPressed();
-                }
-                if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
-                    return mouse.isRightPressed();
-                }
-                if (button == InputConstants.MOUSE_BUTTON_MIDDLE) {
-                    return mouse.isMiddlePressed();
-                }
-                return false;
+                int mask = org.lwjgl.sdl.SDLMouse.SDL_GetMouseState((java.nio.FloatBuffer) null, (java.nio.FloatBuffer) null);
+                return (mask & (1 << (button - 1))) != 0;
             }
             return InputConstants.isKeyDown(key.getValue());
         } catch (IllegalArgumentException ignored) {

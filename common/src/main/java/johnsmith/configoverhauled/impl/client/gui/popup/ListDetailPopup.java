@@ -112,8 +112,8 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
         super(parentScreen, minecraft, property, isLocked, onApply);
         this.listProperty = property;
 
-        if (property instanceof DefaultProperty.List<?> defaultList) {
-            this.elementCodec = (Codec<E>) defaultList.elementCodec();
+        if (property instanceof DefaultProperty.List<E> defaultList) {
+            this.elementCodec = defaultList.elementCodec();
             this.structuredSupported = true;
             this.plainStringMode = this.elementCodec == Codec.STRING;
         } else {
@@ -273,7 +273,7 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
         this.rowWidgets.clear();
 
         int maxScroll = this.getMaxScroll();
-        this.scrollOffset = Mth.clamp(this.scrollOffset, 0.0, maxScroll);
+        this.scrollOffset = Math.clamp(this.scrollOffset, 0.0, maxScroll);
 
         // Always reserve the scrollbar lane so the side buttons never shift horizontally when scrolling activates.
         int rightEdge = this.viewportLeft + this.viewportWidth - 4 - (SCROLLBAR_WIDTH + 3);
@@ -386,7 +386,7 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
         } else if (rowBottom > this.scrollOffset + innerHeight) {
             this.scrollOffset = rowBottom - innerHeight;
         }
-        this.scrollOffset = Mth.clamp(this.scrollOffset, 0.0, this.getMaxScroll());
+        this.scrollOffset = Math.clamp(this.scrollOffset, 0.0, this.getMaxScroll());
         this.repositionRowWidgets();
     }
 
@@ -757,12 +757,19 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
             int idxY = widgetTop + (ROW_WIDGET_HEIGHT - this.font.lineHeight) / 2;
             guiGraphics.text(this.font, idxStr, idxX, idxY, MUTED_TEXT_COLOR, false);
 
-            rw.editBox.extractRenderState(guiGraphics, effectiveMouseX, effectiveMouseY, partialTick);
-            rw.upButton.extractRenderState(guiGraphics, effectiveMouseX, effectiveMouseY, partialTick);
-            drawArrowIcon(guiGraphics, rw.upButton, true);
-            rw.downButton.extractRenderState(guiGraphics, effectiveMouseX, effectiveMouseY, partialTick);
-            drawArrowIcon(guiGraphics, rw.downButton, false);
-            rw.removeButton.extractRenderState(guiGraphics, effectiveMouseX, effectiveMouseY, partialTick);
+            Runnable extractRowWidgets = () -> {
+                rw.editBox.extractRenderState(guiGraphics);
+                rw.upButton.extractRenderState(guiGraphics);
+                drawArrowIcon(guiGraphics, rw.upButton, true);
+                rw.downButton.extractRenderState(guiGraphics);
+                drawArrowIcon(guiGraphics, rw.downButton, false);
+                rw.removeButton.extractRenderState(guiGraphics);
+            };
+            if (cursorInViewport) {
+                extractRowWidgets.run();
+            } else {
+                guiGraphics.extractWithoutMouse(extractRowWidgets);
+            }
 
             if (cursorInViewport) {
                 RowState<E> state = this.rows.get(i);
@@ -850,7 +857,7 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
     private int getScrollbarThumbHeight(int trackHeight) {
         int total = Math.max(1, this.getContentTotalHeight());
         int inner = Math.max(1, this.viewportHeight - 2);
-        return Mth.clamp((int) Math.round((double) inner / total * trackHeight), 14, trackHeight);
+        return Math.clamp((int) Math.round((double) inner / total * trackHeight), 14, trackHeight);
     }
 
     private int getScrollbarThumbOffset(int trackHeight, int thumbHeight, int maxScroll) {
@@ -968,7 +975,7 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
         if (!this.rawJsonMode && this.isInsideViewport(mouseX, mouseY)) {
             int maxScroll = this.getMaxScroll();
             if (maxScroll > 0) {
-                this.scrollOffset = Mth.clamp(this.scrollOffset - scrollY * 16.0, 0.0, maxScroll);
+                this.scrollOffset = Math.clamp(this.scrollOffset - scrollY * 16.0, 0.0, maxScroll);
                 this.repositionRowWidgets();
             }
             return true;
@@ -988,24 +995,24 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
 
     private void cycleStructuredFocus(boolean reverse) {
         List<AbstractWidget> order = new ArrayList<>();
-        if (this.addButton != null && this.addButton.visible && this.addButton.active) {
+        if (this.addButton != null && this.addButton.isVisible() && this.addButton.active) {
             order.add(this.addButton);
         }
-        if (this.modeToggleButton != null && this.modeToggleButton.visible && this.modeToggleButton.active) {
+        if (this.modeToggleButton != null && this.modeToggleButton.isVisible() && this.modeToggleButton.active) {
             order.add(this.modeToggleButton);
         }
         for (RowWidgets rw : this.rowWidgets) {
-            if (rw.editBox.visible && rw.editBox.active) {
+            if (rw.editBox.isVisible() && rw.editBox.active) {
                 order.add(rw.editBox);
             }
         }
-        if (this.resetButton != null && this.resetButton.visible && this.resetButton.active) {
+        if (this.resetButton != null && this.resetButton.isVisible() && this.resetButton.active) {
             order.add(this.resetButton);
         }
-        if (this.cancelButton != null && this.cancelButton.visible && this.cancelButton.active) {
+        if (this.cancelButton != null && this.cancelButton.isVisible() && this.cancelButton.active) {
             order.add(this.cancelButton);
         }
-        if (this.applyButton != null && this.applyButton.visible && this.applyButton.active) {
+        if (this.applyButton != null && this.applyButton.isVisible() && this.applyButton.active) {
             order.add(this.applyButton);
         }
         if (order.isEmpty()) {
@@ -1029,8 +1036,8 @@ public class ListDetailPopup<E> extends AbstractConfigPopup<List<E>> {
 
     private void updateScrollFromTrackMouse(double mouseY, int trackTop, int trackHeight, int thumbHeight, int maxScroll) {
         int movable = Math.max(1, trackHeight - thumbHeight);
-        double thumbOffset = Mth.clamp(mouseY - trackTop - this.scrollbarDragGrabY, 0.0, movable);
-        this.scrollOffset = Mth.clamp((thumbOffset / movable) * maxScroll, 0.0, maxScroll);
+        double thumbOffset = Math.clamp(mouseY - trackTop - this.scrollbarDragGrabY, 0.0, movable);
+        this.scrollOffset = Math.clamp((thumbOffset / movable) * maxScroll, 0.0, maxScroll);
         this.repositionRowWidgets();
     }
 

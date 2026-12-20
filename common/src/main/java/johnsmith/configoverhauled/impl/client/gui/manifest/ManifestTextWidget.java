@@ -11,6 +11,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.KeyEvent;
@@ -145,7 +146,7 @@ public final class ManifestTextWidget implements GuiEventListener, NarratableEnt
         if (hovered != null && hovered.span.isLink()) {
             boolean isIngame = Minecraft.getInstance().player != null;
             if (hovered.span.target().isAvailable(isIngame)) {
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                 this.onNavigate.accept(hovered.span.target());
                 return true;
             }
@@ -217,7 +218,7 @@ public final class ManifestTextWidget implements GuiEventListener, NarratableEnt
             ManifestParser.Span link = this.linkEntries.get(this.focusedLinkIndex).span();
             boolean isIngame = Minecraft.getInstance().player != null;
             if (link.isLink() && link.target().isAvailable(isIngame)) {
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
                 this.onNavigate.accept(link.target());
             }
             return true;
@@ -250,14 +251,8 @@ public final class ManifestTextWidget implements GuiEventListener, NarratableEnt
     }
 
     @Override
-    public @NotNull NarrationPriority narrationPriority() {
-        if (this.focused) {
-            return NarrationPriority.FOCUSED;
-        }
-        if (this.hoveredLinkSpan != null) {
-            return NarrationPriority.HOVERED;
-        }
-        return NarrationPriority.NONE;
+    public @NotNull NarrationPriority narrationPriority(@NotNull NarrationTrigger trigger) {
+        return NarrationPriority.of(this.focused, this.hoveredLinkSpan != null, trigger);
     }
 
     @Override
@@ -445,7 +440,7 @@ public final class ManifestTextWidget implements GuiEventListener, NarratableEnt
     }
 
     private void clampScroll() {
-        this.scrollAmount = Mth.clamp(this.scrollAmount, 0.0, this.getMaxScroll());
+        this.scrollAmount = Math.clamp(this.scrollAmount, 0.0, this.getMaxScroll());
     }
 
     private @Nullable RenderedRun findHoveredRun(double mouseX, double mouseY) {

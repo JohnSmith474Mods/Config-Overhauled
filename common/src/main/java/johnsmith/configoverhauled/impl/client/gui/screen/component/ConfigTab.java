@@ -39,7 +39,6 @@ public class ConfigTab implements Tab {
         return this.list;
     }
 
-    @Override
     public @NotNull Component getTabTitle() {
         return this.title;
     }

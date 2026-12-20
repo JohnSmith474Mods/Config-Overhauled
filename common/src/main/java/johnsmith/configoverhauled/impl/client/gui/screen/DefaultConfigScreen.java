@@ -37,7 +37,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -54,6 +54,7 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
     public static final Identifier TAB_HEADER_BACKGROUND = Identifier.withDefaultNamespace("textures/gui/tab_header_background.png");
     private static final Identifier MENU_LIST_BACKGROUND = Identifier.withDefaultNamespace("textures/gui/menu_list_background.png");
     private static final Identifier INWORLD_MENU_LIST_BACKGROUND = Identifier.withDefaultNamespace("textures/gui/inworld_menu_list_background.png");
+    private static final Identifier INWORLD_FOOTER_SEPARATOR = Identifier.withDefaultNamespace("textures/gui/inworld_footer_separator.png");
     private static final int MAX_TOOLTIP_PREVIEW_ITEMS = 8;
 
     private final ConfigManager manager;
@@ -179,7 +180,7 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
                 Component tabTitle = ConfigTranslationHelper.translateCategory(category);
                 ConfigTab tab = new ConfigTab(this, category, this.manager, tabTitle);
                 this.tabs.add(tab);
-                tabBuilder.addTabs(tab);
+                tabBuilder.addTab(tabTitle, tab);
             }
 
             this.tabNavigationBar = tabBuilder.build();
@@ -762,7 +763,9 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
     }
 
     @Override
-    public void extractRenderState(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(@NotNull GuiGraphicsExtractor guiGraphics) {
+        int mouseX = guiGraphics.mouseX();
+        int mouseY = guiGraphics.mouseY();
         if (this.tabManager.getCurrentTab() != this.lastTab) {
             this.lastTab = this.tabManager.getCurrentTab();
             if (this.searchBox != null) {
@@ -789,8 +792,6 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
 
         boolean modalOpen = this.hasActivePopup();
         boolean overSuggestion = !modalOpen && this.suggestionPopup != null && this.suggestionPopup.isMouseOver(mouseX, mouseY);
-        int bgMouseX = overSuggestion ? -1 : mouseX;
-        int bgMouseY = overSuggestion ? -1 : mouseY;
 
         if (!modalOpen && !overSuggestion) {
             if (this.collapseToggleButton != null
@@ -813,7 +814,11 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
             }
         }
 
-        super.extractRenderState(guiGraphics, bgMouseX, bgMouseY, partialTick);
+        if (overSuggestion) {
+            guiGraphics.extractWithoutMouse(() -> super.extractRenderState(guiGraphics));
+        } else {
+            super.extractRenderState(guiGraphics);
+        }
 
         if (!modalOpen && this.suggestionPopup != null) {
             this.suggestionPopup.extractRenderState(guiGraphics, mouseX, mouseY);
@@ -822,7 +827,7 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
 
     private static boolean isWithinButtonBounds(@Nullable Button button, int mouseX, int mouseY) {
         return button != null
-                && button.visible
+                && button.isVisible()
                 && mouseX >= button.getX() && mouseX < button.getX() + button.getWidth()
                 && mouseY >= button.getY() && mouseY < button.getY() + button.getHeight();
     }
@@ -833,7 +838,7 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
         boolean inWorld = this.minecraft != null && this.minecraft.level != null;
 
         // Keep vanilla Create New World tab header background untouched to the left/right of the tabs
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, TAB_HEADER_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, headerHeight, 16, 16);
+        guiGraphics.blit(GuiPipeline.TEXTURED, TAB_HEADER_BACKGROUND, 0, 0, 0.0F, 0.0F, this.width, headerHeight, 16, 16);
 
         // Apply the list dark shade strictly inside the selected tab's interior so it matches the darkened list seamlessly
         if (this.tabNavigationBar != null) {
@@ -845,7 +850,7 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
                     int innerW = Math.max(0, tabButton.getWidth() - 4);
                     int innerH = Math.max(0, headerHeight - innerY);
                     if (innerW > 0 && innerH > 0) {
-                        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, listBg, innerX, innerY, 0.0F, 0.0F, innerW, innerH, 32, 32);
+                        guiGraphics.blit(GuiPipeline.TEXTURED, listBg, innerX, innerY, 0.0F, 0.0F, innerW, innerH, 32, 32);
                     }
                     break;
                 }
@@ -856,8 +861,8 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
         this.extractMenuBackground(guiGraphics, 0, headerHeight, this.width, this.height - headerHeight);
 
         if (this.getActiveConfigList() == null) {
-            Identifier footerSeparator = inWorld ? Screen.INWORLD_FOOTER_SEPARATOR : Screen.FOOTER_SEPARATOR;
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, footerSeparator, 0, this.height - this.layout.getFooterHeight(), 0.0F, 0.0F, this.width, 2, 32, 2);
+            Identifier footerSeparator = inWorld ? INWORLD_FOOTER_SEPARATOR : Screen.FOOTER_SEPARATOR;
+            guiGraphics.blit(GuiPipeline.TEXTURED, footerSeparator, 0, this.height - this.layout.getFooterHeight(), 0.0F, 0.0F, this.width, 2, 32, 2);
         }
     }
 }

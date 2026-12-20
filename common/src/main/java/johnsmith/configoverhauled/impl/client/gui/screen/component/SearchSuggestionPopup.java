@@ -238,7 +238,7 @@ public class SearchSuggestionPopup {
         }
         int delta = scrollY > 0 ? -1 : 1;
         int maxScroll = Math.max(0, this.suggestions.size() - MAX_VISIBLE_ITEMS);
-        this.scrollOffset = Mth.clamp(this.scrollOffset + delta, 0, maxScroll);
+        this.scrollOffset = Math.clamp(this.scrollOffset + delta, 0, maxScroll);
         return true;
     }
 
@@ -363,19 +363,19 @@ public class SearchSuggestionPopup {
             this.scrollOffset = this.selectedIndex - MAX_VISIBLE_ITEMS + 1;
         }
         int maxScroll = Math.max(0, this.suggestions.size() - MAX_VISIBLE_ITEMS);
-        this.scrollOffset = Mth.clamp(this.scrollOffset, 0, maxScroll);
+        this.scrollOffset = Math.clamp(this.scrollOffset, 0, maxScroll);
     }
 
     private void applySelectedSuggestion() {
         if (this.suggestions.isEmpty()) {
             return;
         }
-        int index = Mth.clamp(this.selectedIndex, 0, this.suggestions.size() - 1);
+        int index = Math.clamp(this.selectedIndex, 0, this.suggestions.size() - 1);
         Suggestion selected = this.suggestions.get(index);
 
         String text = this.searchBox.getValue();
-        int start = Mth.clamp(this.activeTokenStart, 0, text.length());
-        int end = Mth.clamp(this.activeTokenEnd, start, text.length());
+        int start = Math.clamp(this.activeTokenStart, 0, text.length());
+        int end = Math.clamp(this.activeTokenEnd, start, text.length());
 
         String replacement = selected.replacement();
         String after = text.substring(end);
@@ -414,7 +414,7 @@ public class SearchSuggestionPopup {
 
     private void refreshSuggestions() {
         String text = this.searchBox.getValue();
-        int cursor = Mth.clamp(this.searchBox.getCursorPosition(), 0, text.length());
+        int cursor = Math.clamp(this.searchBox.getCursorPosition(), 0, text.length());
 
         TokenSpan span = findTokenAtCursor(text, cursor);
         this.activeTokenStart = span.start;

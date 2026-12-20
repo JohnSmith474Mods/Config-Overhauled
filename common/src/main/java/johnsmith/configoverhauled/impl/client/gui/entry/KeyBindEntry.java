@@ -70,10 +70,10 @@ public class KeyBindEntry extends AbstractButtonOptionEntry<KeyBind> {
     }
 
     @Override
-    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean isHovering, float partialTick) {
-        super.extractContent(guiGraphics, mouseX, mouseY, isHovering, partialTick);
+    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphics, boolean isHovering) {
+        super.extractContent(guiGraphics, isHovering);
 
-        if (this.widget.isMouseOver(mouseX, mouseY)) {
+        if (this.widget.isMouseOver(guiGraphics.mouseX(), guiGraphics.mouseY())) {
             KeyBind effective = this.getEffectiveValue();
             List<FormattedCharSequence> lines = new ArrayList<>(2);
             lines.add(Component.translatable("config_overhauled.word.value")

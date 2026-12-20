@@ -16,6 +16,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.CharacterEvent;
@@ -55,7 +56,7 @@ public abstract class ColorEntry<P extends Property<Integer>> extends BoundedEnt
     protected abstract FormattedCharSequence formatColorString(String text, int cursorOffset);
 
     protected void openColorPicker() {
-        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 
         int initialColor = this.property.get();
         try {
@@ -336,8 +337,10 @@ public abstract class ColorEntry<P extends Property<Integer>> extends BoundedEnt
     }
 
     @Override
-    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, boolean isHovering, float partialTick) {
-        super.extractContent(guiGraphicsExtractor, mouseX, mouseY, isHovering, partialTick);
+    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, boolean isHovering) {
+        super.extractContent(guiGraphicsExtractor, isHovering);
+        int mouseX = guiGraphicsExtractor.mouseX();
+        int mouseY = guiGraphicsExtractor.mouseY();
 
         int boxSize = 20;
         int padding = 4;
@@ -434,11 +437,8 @@ public abstract class ColorEntry<P extends Property<Integer>> extends BoundedEnt
         }
 
         @Override
-        public @NotNull NarrationPriority narrationPriority() {
-            if (this.focused) {
-                return NarrationPriority.FOCUSED;
-            }
-            return this.hovered ? NarrationPriority.HOVERED : NarrationPriority.NONE;
+        public @NotNull NarrationPriority narrationPriority(@NotNull NarrationTrigger trigger) {
+            return NarrationPriority.of(this.focused, this.hovered, trigger);
         }
 
         @Override

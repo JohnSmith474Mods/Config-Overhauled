@@ -188,7 +188,7 @@ public abstract class BoundedEntry<T extends Number & Comparable<T>> extends Abs
     }
 
     @Override
-    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, boolean isHovering, float partialTick) {
+    public void extractContent(@NotNull GuiGraphicsExtractor guiGraphicsExtractor, boolean isHovering) {
         DefaultProperty.Bounded<T> bounds = this.getBounds();
         if (bounds.hasDynamicBounds() && !this.widget.isFocused()) {
             T liveValue = this.property.get();
@@ -210,9 +210,9 @@ public abstract class BoundedEntry<T extends Number & Comparable<T>> extends Abs
             }
         }
 
-        super.extractContent(guiGraphicsExtractor, mouseX, mouseY, isHovering, partialTick);
+        super.extractContent(guiGraphicsExtractor, isHovering);
 
-        if (this.widget.isMouseOver(mouseX, mouseY)) {
+        if (this.widget.isMouseOver(guiGraphicsExtractor.mouseX(), guiGraphicsExtractor.mouseY())) {
             List<FormattedCharSequence> boundsTooltip = new ArrayList<>(4);
             boundsTooltip.add(this.getBoundsTooltipText().getVisualOrderText());
             boundsTooltip.add(this.getCurrentValueTooltipText().getVisualOrderText());

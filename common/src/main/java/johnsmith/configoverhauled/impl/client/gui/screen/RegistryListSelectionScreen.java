@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -164,15 +164,15 @@ public class RegistryListSelectionScreen<T> extends AbstractRegistrySelectionScr
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(guiGraphicsExtractor, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphicsExtractor) {
+        super.extractRenderState(guiGraphicsExtractor);
 
         this.extractHeader(guiGraphicsExtractor);
 
         drawListHeader(guiGraphicsExtractor, this.availableList, Component.translatable("pack.available.title"));
         drawListHeader(guiGraphicsExtractor, this.selectedList, Component.translatable("pack.selected.title"));
 
-        this.flushDeferredTooltip(guiGraphicsExtractor, mouseX, mouseY);
+        this.flushDeferredTooltip(guiGraphicsExtractor, guiGraphicsExtractor.mouseX(), guiGraphicsExtractor.mouseY());
     }
 
     private void drawListHeader(GuiGraphicsExtractor guiGraphicsExtractor, ElementList list, MutableComponent title) {
@@ -184,7 +184,7 @@ public class RegistryListSelectionScreen<T> extends AbstractRegistrySelectionScr
                 ? MENU_LIST_BACKGROUND
                 : INWORLD_MENU_LIST_BACKGROUND;
         guiGraphicsExtractor.blit(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 listBackground,
                 headerX,
                 headerY,
@@ -213,13 +213,13 @@ public class RegistryListSelectionScreen<T> extends AbstractRegistrySelectionScr
         protected void extractListSeparators(GuiGraphicsExtractor guiGraphicsExtractor) {
             Identifier headerSeparator = this.minecraft.level == null
                     ? Screen.HEADER_SEPARATOR
-                    : Screen.INWORLD_HEADER_SEPARATOR;
+                    : Identifier.withDefaultNamespace("textures/gui/inworld_header_separator.png");
             Identifier footerSeparator = this.minecraft.level == null
                     ? Screen.FOOTER_SEPARATOR
-                    : Screen.INWORLD_FOOTER_SEPARATOR;
+                    : Identifier.withDefaultNamespace("textures/gui/inworld_footer_separator.png");
             int panelTop = this.getY() - LIST_HEADER_HEIGHT;
             guiGraphicsExtractor.blit(
-                    RenderPipelines.GUI_TEXTURED,
+                    GuiPipeline.TEXTURED,
                     headerSeparator,
                     this.getX(),
                     panelTop - 2,
@@ -231,7 +231,7 @@ public class RegistryListSelectionScreen<T> extends AbstractRegistrySelectionScr
                     2
             );
             guiGraphicsExtractor.blit(
-                    RenderPipelines.GUI_TEXTURED,
+                    GuiPipeline.TEXTURED,
                     footerSeparator,
                     this.getX(),
                     this.getBottom(),

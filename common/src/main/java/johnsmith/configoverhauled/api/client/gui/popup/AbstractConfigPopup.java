@@ -17,6 +17,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -468,7 +469,7 @@ public abstract class AbstractConfigPopup<T> implements ConfigPopup {
         NarratableEntry.NarrationPriority bestPriority = NarratableEntry.NarrationPriority.NONE;
         for (GuiEventListener child : this.children) {
             if (child instanceof NarratableEntry narratable && narratable.isActive()) {
-                NarratableEntry.NarrationPriority priority = narratable.narrationPriority();
+                NarratableEntry.NarrationPriority priority = narratable.narrationPriority(NarrationTrigger.SYSTEM);
                 if (priority.compareTo(bestPriority) > 0) {
                     bestPriority = priority;
                     best = narratable;
@@ -580,7 +581,7 @@ public abstract class AbstractConfigPopup<T> implements ConfigPopup {
         this.extractBody(guiGraphics, mouseX, mouseY, partialTick);
 
         for (AbstractWidget widget : this.renderableWidgets) {
-            widget.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+            widget.extractRenderState(guiGraphics);
         }
 
         this.extractForeground(guiGraphics, mouseX, mouseY, partialTick);
@@ -702,7 +703,7 @@ public abstract class AbstractConfigPopup<T> implements ConfigPopup {
     private void cycleFocus(boolean reverse) {
         List<AbstractWidget> focusable = new ArrayList<>();
         for (AbstractWidget widget : this.renderableWidgets) {
-            if (widget.visible && widget.active) {
+            if (widget.isVisible() && widget.active) {
                 focusable.add(widget);
             }
         }

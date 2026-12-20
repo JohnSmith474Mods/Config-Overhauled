@@ -15,7 +15,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.Registry;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -98,9 +98,9 @@ public abstract class AbstractRegistrySelectionScreen<T> extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphicsExtractor) {
         this.deferredTooltip = null;
-        super.extractRenderState(guiGraphicsExtractor, mouseX, mouseY, partialTick);
+        super.extractRenderState(guiGraphicsExtractor);
     }
 
     protected void setDeferredTooltip(@Nullable List<FormattedCharSequence> tooltip) {
@@ -321,7 +321,9 @@ public abstract class AbstractRegistrySelectionScreen<T> extends Screen {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor guiGraphicExtractor, int mouseX, int mouseY, boolean isHovering, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor guiGraphicExtractor, boolean isHovering) {
+            int mouseX = guiGraphicExtractor.mouseX();
+            int mouseY = guiGraphicExtractor.mouseY();
             int boxX = this.getX();
             int boxY = this.getY();
             int boxW = this.getWidth();
@@ -357,30 +359,30 @@ public abstract class AbstractRegistrySelectionScreen<T> extends Screen {
 
                 if (!sortable) {
                     if (overIcon) {
-                        guiGraphicExtractor.blitSprite(RenderPipelines.GUI_TEXTURED, this.highlightedSprite, left, top, 32, 32);
+                        guiGraphicExtractor.blitSprite(GuiPipeline.TEXTURED, this.highlightedSprite, left, top, 32, 32);
                     } else {
-                        guiGraphicExtractor.blitSprite(RenderPipelines.GUI_TEXTURED, this.sprite, left, top, 32, 32);
+                        guiGraphicExtractor.blitSprite(GuiPipeline.TEXTURED, this.sprite, left, top, 32, 32);
                     }
                 } else {
                     if (overIcon && relX < 16) {
-                        guiGraphicExtractor.blitSprite(RenderPipelines.GUI_TEXTURED, this.highlightedSprite, left, top, 32, 32);
+                        guiGraphicExtractor.blitSprite(GuiPipeline.TEXTURED, this.highlightedSprite, left, top, 32, 32);
                     } else {
-                        guiGraphicExtractor.blitSprite(RenderPipelines.GUI_TEXTURED, this.sprite, left, top, 32, 32);
+                        guiGraphicExtractor.blitSprite(GuiPipeline.TEXTURED, this.sprite, left, top, 32, 32);
                     }
 
                     if (this.onMoveUp != null) {
                         if (overIcon && relX >= 16 && relY < 16) {
-                            guiGraphicExtractor.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_UP_HIGHLIGHTED_SPRITE, left, top, 32, 32);
+                            guiGraphicExtractor.blitSprite(GuiPipeline.TEXTURED, MOVE_UP_HIGHLIGHTED_SPRITE, left, top, 32, 32);
                         } else {
-                            guiGraphicExtractor.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_UP_SPRITE, left, top, 32, 32);
+                            guiGraphicExtractor.blitSprite(GuiPipeline.TEXTURED, MOVE_UP_SPRITE, left, top, 32, 32);
                         }
                     }
 
                     if (this.onMoveDown != null) {
                         if (overIcon && relX >= 16 && relY >= 16) {
-                            guiGraphicExtractor.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_DOWN_HIGHLIGHTED_SPRITE, left, top, 32, 32);
+                            guiGraphicExtractor.blitSprite(GuiPipeline.TEXTURED, MOVE_DOWN_HIGHLIGHTED_SPRITE, left, top, 32, 32);
                         } else {
-                            guiGraphicExtractor.blitSprite(RenderPipelines.GUI_TEXTURED, MOVE_DOWN_SPRITE, left, top, 32, 32);
+                            guiGraphicExtractor.blitSprite(GuiPipeline.TEXTURED, MOVE_DOWN_SPRITE, left, top, 32, 32);
                         }
                     }
                 }

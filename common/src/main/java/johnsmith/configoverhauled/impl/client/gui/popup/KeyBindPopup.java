@@ -730,6 +730,6 @@ public class KeyBindPopup extends AbstractConfigPopup<KeyBind> {
     }
 
     private void playClickSound() {
-        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
     }
 }
