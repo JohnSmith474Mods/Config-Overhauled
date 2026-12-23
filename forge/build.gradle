@@ -1,11 +1,7 @@
 plugins {
     id 'multiloader-loader'
     id 'net.minecraftforge.gradle' version '[7.0.17,8)'
-    // id 'org.spongepowered.mixin' version '0.7-SNAPSHOT'
 }
-
-def parentProps = new Properties()
-file('../gradle.properties').withInputStream { parentProps.load(it) }
 
 jar {
     manifest {
@@ -28,27 +24,30 @@ minecraft {
 
     runs {
         configureEach {
-            workingDir.convention layout.projectDirectory.dir('run')
+            workingDir.convention layout.projectDirectory.dir('runs/client')
             systemProperty 'forge.logging.console.level', 'debug'
             systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
             args "-mixin.config=${mod_id}.mixins.json", "-mixin.config=${mod_id}.forge.mixins.json"
         }
 
         register('client') {
+            workingDir = layout.projectDirectory.dir('runs/client')
             systemProperty 'forge.enabledGameTestNamespaces', mod_id
         }
 
         register('server') {
+            workingDir = layout.projectDirectory.dir('runs/server')
             systemProperty 'forge.enabledGameTestNamespaces', mod_id
             args '--nogui'
         }
 
         register('gameTestServer') {
+            workingDir = layout.projectDirectory.dir('runs/gametest')
             systemProperty 'forge.enabledGameTestNamespaces', mod_id
         }
 
         register('data') {
-            workingDir = layout.projectDirectory.dir('run-data')
+            workingDir = layout.projectDirectory.dir('runs/data')
 
             args '--mod', mod_id, '--all', '--output', layout.projectDirectory.dir('src/generated/resources'), '--existing', layout.projectDirectory.dir('src/main/resources')
         }
@@ -67,6 +66,9 @@ dependencies {
 
     // Forge's hack fix
     implementation('net.sf.jopt-simple:jopt-simple:5.0.4') { version { strictly '5.0.4' } }
+
+    // Expose ForgeGradle 7's Slime Launcher main class on runtimeClasspath for IntelliJ Application runs
+    runtimeOnly 'net.minecraftforge:slime-launcher:0.2.3'
 }
 
 sourceSets.each {
