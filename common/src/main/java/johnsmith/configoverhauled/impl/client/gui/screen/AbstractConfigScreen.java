@@ -11,6 +11,7 @@ import johnsmith.configoverhauled.api.client.gui.popup.ConfigPopup;
 import johnsmith.configoverhauled.api.client.gui.registry.WidgetRegistry;
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
 import johnsmith.configoverhauled.api.data.ConfigScope;
+import johnsmith.configoverhauled.impl.client.gui.FestiveSnowOverlay;
 import johnsmith.configoverhauled.impl.client.gui.registry.DefaultWidgetRegistry;
 import johnsmith.configoverhauled.impl.core.state.DefaultProperty;
 import johnsmith.configoverhauled.impl.network.NetworkManager;
@@ -498,6 +499,8 @@ public abstract class AbstractConfigScreen extends Screen implements ConfigScree
                 // Discard any background deferred tooltips before rendering the modal overlay
                 this.deferredTooltip = null;
                 this.activePopup.extractRenderState(guiGraphicsExtractor, mouseX, mouseY, partialTick);
+            } else {
+                FestiveSnowOverlay.extractSnow(guiGraphicsExtractor, this.width, this.height);
             }
 
             // Render the deferred tooltip at the highest Z-index

@@ -138,7 +138,7 @@ public final class ManifestTextWidget implements GuiEventListener, NarratableEnt
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0 || !this.isMouseOver(mouseX, mouseY)) {
+        if (button != InputConstants.MOUSE_BUTTON_LEFT || !this.isMouseOver(mouseX, mouseY)) {
             return false;
         }
         RenderedRun hovered = this.findHoveredRun(mouseX, mouseY);

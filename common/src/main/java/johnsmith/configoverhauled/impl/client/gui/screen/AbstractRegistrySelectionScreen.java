@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import johnsmith.configoverhauled.impl.client.gui.FestiveSnowOverlay;
 import johnsmith.configoverhauled.impl.client.gui.entry.MarqueeTextRenderer;
 import johnsmith.configoverhauled.impl.client.gui.entry.registry.RenderableIcon;
 import net.minecraft.ChatFormatting;
@@ -101,6 +102,7 @@ public abstract class AbstractRegistrySelectionScreen<T> extends Screen {
     public void extractRenderState(GuiGraphicsExtractor guiGraphicsExtractor, int mouseX, int mouseY, float partialTick) {
         this.deferredTooltip = null;
         super.extractRenderState(guiGraphicsExtractor, mouseX, mouseY, partialTick);
+        FestiveSnowOverlay.extractSnow(guiGraphicsExtractor, this.width, this.height);
     }
 
     protected void setDeferredTooltip(@Nullable List<FormattedCharSequence> tooltip) {
@@ -208,6 +210,11 @@ public abstract class AbstractRegistrySelectionScreen<T> extends Screen {
             onDone.run();
             this.minecraft.gui.setScreen(this.parent);
         }).bounds(this.width / 2 + 4, this.height - 26, 150, 20).build());
+
+        Button snowToggle = FestiveSnowOverlay.createToggleButton(this.width, this.height, false);
+        if (snowToggle != null) {
+            this.addRenderableWidget(snowToggle);
+        }
     }
 
     protected ElementEntry createEntry(AbstractElementList list, T element, Identifier sprite, Identifier highlightedSprite, Runnable onTransfer) {
