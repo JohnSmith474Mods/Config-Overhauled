@@ -1,6 +1,6 @@
 # Quickstart Guide 26.2
 
-Welcome to the Config Overhauled **2.0.0** Quickstart Guide!
+Welcome to the Config Overhauled **2.1.0** Quickstart Guide!
 
 If you are new to the framework, we highly recommend reviewing the full documentation on our project [Wiki](https://johnsmith474mods.gitbook.io/config-overhauled) or exploring the built-in **Interactive Curriculum** directly in-game (and in the bundled `johnsmith.configoverhauled.CurriculumConfig` sources/Javadoc).
 
@@ -8,7 +8,7 @@ If you are a seasoned user returning for a quick refresher or you just want to d
 
 ### Installation
 
-Add the Modrinth Maven repository and the library dependency to `build.gradle`. Replace `[MOD_VERSION]`, `[GAME_VERSION]`, and `[PLATFORM]` (e.g., `2.0.0+26.2-fabric`, `2.0.0+26.2-neoforge`, or `2.0.0+26.2-forge`) with the target release version.
+Add the Modrinth Maven repository and the library dependency to `build.gradle`. Replace `[MOD_VERSION]`, `[GAME_VERSION]`, and `[PLATFORM]` (e.g., `2.1.0+26.2-fabric`, `2.1.0+26.2-neoforge`, or `2.1.0+26.2-forge`) with the target release version.
 
 ```groovy
 repositories {
@@ -25,7 +25,7 @@ dependencies {
 
 ### Configuration Definition
 
-Initialize the manager, define structural boundaries (categories, groups, nested sub-groups, or named sub-configs), and register properties using the fluent 2.0.0 builder pipeline.
+Initialize the manager, define structural boundaries (categories, groups, nested sub-groups, or named sub-configs), and register properties using the fluent 2.1.0 builder pipeline.
 
 ```java
 package com.example.mod;
