@@ -30,3 +30,8 @@
 
 * **Client Settings Organization**:
   * Split Config Overhauled's **Accessibility & Dev Tools** client config group into **Navigation** (`navigation`) and **Debug** (`debug`), updating all landing-page and curriculum manifest deep links accordingly.
+
+### Fixed
+
+* **Config Screen Search Bar & Footer Duplication**:
+  * Reset `HeaderAndFooterLayout` on every `DefaultConfigScreen#init()` so returning from sub-screens (such as `RegistrySelectionScreen` / `RegistryListSelectionScreen`) or resizing the window no longer stacks stale footer widgets behind the new ones, fixing the visually frozen search bar.
