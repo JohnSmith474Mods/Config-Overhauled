@@ -1,6 +1,7 @@
 package johnsmith.configoverhauled.client;
 
 import johnsmith.configoverhauled.Constants;
+import johnsmith.configoverhauled.client.mods.FabricModsScreenHooks;
 import johnsmith.configoverhauled.curriculum.client.CurriculumClient;
 import johnsmith.configoverhauled.impl.command.AbstractDataGenCommand;
 import johnsmith.configoverhauled.impl.command.ConfigDumpCommand;
@@ -23,6 +24,7 @@ public class FabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         CurriculumClient.init();
+        FabricModsScreenHooks.register();
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ClientEventHandler.onClientStopping());
 
         ClientPlayNetworking.registerGlobalReceiver(ConfigSyncPacket.TYPE, (payload, context) -> {

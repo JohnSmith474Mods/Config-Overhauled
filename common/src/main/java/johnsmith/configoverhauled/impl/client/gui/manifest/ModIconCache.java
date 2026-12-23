@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 
 import johnsmith.configoverhauled.Constants;
 import johnsmith.configoverhauled.api.core.ConfigManager;
+import johnsmith.configoverhauled.impl.client.mods.ModIconSource;
 import johnsmith.configoverhauled.impl.platform.Services;
 
 import net.minecraft.client.Minecraft;
@@ -35,8 +36,83 @@ public final class ModIconCache {
     private record CacheKey(String modId, @Nullable Identifier explicitIcon) {}
 
     private static final Map<CacheKey, Optional<ModIcon>> CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, Optional<ModIcon>> MOD_LIST_CACHE = new ConcurrentHashMap<>();
 
     private ModIconCache() {}
+
+    /**
+     * Checks whether a mod-list icon has already been resolved (cached hit or known-absent).
+     * Used by the Mods screen to apply a per-frame decode budget for large modpacks.
+     */
+    public static boolean isModListIconCached(String cacheKey) {
+        return cacheKey != null && MOD_LIST_CACHE.containsKey(cacheKey);
+    }
+
+    /**
+     * Silently resolves a 1:1 square icon for the Mods screen from a {@link ModIconSource}.
+     * Non-square icons (such as Forge/NeoForge banners) are omitted without warning spam so
+     * the UI can render the uniform {@code Items.NAME_TAG} placeholder.
+     */
+    public static @Nullable ModIcon getModListIcon(String cacheKey, ModIconSource source) {
+        if (cacheKey == null || cacheKey.isBlank() || source == null || source instanceof ModIconSource.None) {
+            return null;
+        }
+        return MOD_LIST_CACHE.computeIfAbsent(cacheKey, key -> loadModListIconSilent(key, source)).orElse(null);
+    }
+
+    /**
+     * Clears cached mod-list icons (e.g., on resource reload).
+     */
+    public static void invalidateModListIcons() {
+        MOD_LIST_CACHE.clear();
+    }
+
+    private static Optional<ModIcon> loadModListIconSilent(String cacheKey, ModIconSource source) {
+        if (source instanceof ModIconSource.ResourceTexture(Identifier textureId)) {
+            Optional<Resource> resourceOpt = Minecraft.getInstance().getResourceManager().getResource(textureId);
+            if (resourceOpt.isEmpty()) {
+                return Optional.empty();
+            }
+            try (InputStream in = resourceOpt.get().open();
+                 NativeImage image = NativeImage.read(in)) {
+                int width = image.getWidth();
+                int height = image.getHeight();
+                if (width <= 0 || height <= 0 || width != height) {
+                    return Optional.empty();
+                }
+                return Optional.of(new ModIcon(textureId, width, height));
+            } catch (IOException | RuntimeException ignored) {
+                return Optional.empty();
+            }
+        }
+        if (source instanceof ModIconSource.LazyBytes(var byteSupplier)) {
+            Optional<byte[]> bytesOpt;
+            try {
+                bytesOpt = byteSupplier.get();
+            } catch (RuntimeException ignored) {
+                return Optional.empty();
+            }
+            if (bytesOpt == null || bytesOpt.isEmpty() || bytesOpt.get().length == 0) {
+                return Optional.empty();
+            }
+            try (ByteArrayInputStream in = new ByteArrayInputStream(bytesOpt.get());
+                 NativeImage image = NativeImage.read(in)) {
+                int width = image.getWidth();
+                int height = image.getHeight();
+                if (width <= 0 || height <= 0 || width != height) {
+                    return Optional.empty();
+                }
+                String safePath = "mod_list_icon/" + cacheKey.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
+                Identifier textureId = Identifier.fromNamespaceAndPath(Constants.MOD_ID, safePath);
+                TextureResources textureResources = TextureResources.from2dImage(() -> textureId.toString(), image);
+                Minecraft.getInstance().getTextureManager().registerProvider(textureId, new ExternalTextureProvider(textureResources));
+                return Optional.of(new ModIcon(textureId, width, height));
+            } catch (IOException | RuntimeException ignored) {
+                return Optional.empty();
+            }
+        }
+        return Optional.empty();
+    }
 
     public static @Nullable ModIcon getIcon(ConfigManager manager) {
         if (manager == null) {

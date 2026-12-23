@@ -8,6 +8,8 @@ import johnsmith.configoverhauled.api.core.ConfigManager;
 import johnsmith.configoverhauled.api.core.Group;
 import johnsmith.configoverhauled.api.core.property.Property;
 import johnsmith.configoverhauled.impl.client.gui.ConfigTranslationHelper;
+import johnsmith.configoverhauled.impl.client.gui.FestiveSnowOverlay;
+import johnsmith.configoverhauled.impl.client.gui.LandmarkFocusController;
 import johnsmith.configoverhauled.impl.client.gui.entry.MarqueeTextRenderer;
 import johnsmith.configoverhauled.impl.client.gui.manifest.ConfigNavigationTarget;
 import johnsmith.configoverhauled.impl.client.gui.manifest.GuidedManifestEditor;
@@ -196,6 +198,9 @@ public class DefaultConfigLandingScreen extends Screen {
     private GuidedManifestEditor guidedEditor;
     private Button doneButton;
     private Button openTargetButton;
+    private @Nullable Button snowToggleButton;
+    private LandmarkFocusController landmarks;
+    private LandmarkFocusController.Continent outlinerContinent;
     private ManifestTextWidget introTextWidget;
     private ManifestTextWidget manifestTextWidget;
 
@@ -580,7 +585,111 @@ public class DefaultConfigLandingScreen extends Screen {
                 .build();
         this.addRenderableWidget(this.doneButton);
 
+        this.snowToggleButton = FestiveSnowOverlay.createToggleButton(this.width, this.height, false);
+        if (this.snowToggleButton != null) {
+            this.addRenderableWidget(this.snowToggleButton);
+        }
+
         this.updateSelectionBoundWidgets();
+        this.registerLandmarks();
+    }
+
+    private void registerLandmarks() {
+        this.landmarks = new LandmarkFocusController();
+
+        LandmarkFocusController.Continent headerC = this.landmarks.addContinent(LandmarkFocusController.ContinentSpec
+                .of(() -> new ScreenRectangle(this.contentLeft, this.headerTop, this.contentWidth, this.headerHeight))
+                .title(() -> Component.literal(this.modDisplayName))
+                .subtitle(() -> !this.modVersion.isBlank() ? Component.literal(this.modVersion) : null)
+                .content(() -> {
+                    if (this.manager.introductionKey().isPresent()) {
+                        String raw = ManifestStorage.resolve(this.manager.introductionKey().get(), null);
+                        if (raw != null && !raw.isBlank()) {
+                            return Component.literal(raw.replaceAll("<[^>]+>", "").trim());
+                        }
+                    }
+                    return null;
+                })
+                .countries(() -> this.editIntroButton != null ? List.of(this.editIntroButton) : List.of()));
+        this.addWidget(headerC);
+
+        this.outlinerContinent = this.landmarks.addContinent(LandmarkFocusController.ContinentSpec
+                .of(() -> new ScreenRectangle(this.leftColX, this.leftPanelTop, this.leftColWidth, this.leftPanelBottom - this.leftPanelTop))
+                .title(() -> Component.translatable("config_overhauled.landing.configs_title"))
+                .subtitle(this::getSelectedTitleComponent)
+                .countries(() -> List.of(this.navListFocusGroup)));
+        this.addWidget(this.outlinerContinent);
+
+        LandmarkFocusController.Continent contentsC = this.landmarks.addContinent(LandmarkFocusController.ContinentSpec
+                .of(() -> new ScreenRectangle(this.rightPaneX, this.splitTop, this.rightPaneWidth, this.splitBottom - this.splitTop))
+                .title(this::getSelectedTitleComponent)
+                .subtitle(() -> {
+                    if (this.selected == null) return null;
+                    return Component.literal(this.selected.category() != null
+                            ? this.selected.category().id()
+                            : this.selected.container().id());
+                })
+                .content(() -> {
+                    if (this.selected != null && this.selected.manifestKey() != null) {
+                        String raw = ManifestStorage.resolve(this.selected.manifestKey(), null);
+                        if (raw != null && !raw.isBlank()) {
+                            return Component.literal(raw.replaceAll("<[^>]+>", "").trim());
+                        }
+                    }
+                    return null;
+                })
+                .countries(() -> {
+                    List<GuiEventListener> list = new ArrayList<>();
+                    if (this.rightEditButton != null) list.add(this.rightEditButton);
+                    if (this.devEditing && this.editMode == EditMode.RAW && this.rawEditorBox != null) {
+                        list.add(this.rawEditorBox);
+                    }
+                    if (!this.devEditing && this.manifestTextWidget != null) {
+                        list.add(this.manifestTextWidget);
+                    }
+                    return list;
+                })
+                .onKeyPressed(event -> {
+                    if (this.manifestTextWidget != null && !this.devEditing) {
+                        int key = event.key();
+                        if (key == InputConstants.KEY_DOWN) {
+                            this.manifestTextWidget.mouseScrolled(this.rightPaneX + 10, this.rightBodyTop + 10, 0, -1.0);
+                            return true;
+                        }
+                        if (key == InputConstants.KEY_UP) {
+                            this.manifestTextWidget.mouseScrolled(this.rightPaneX + 10, this.rightBodyTop + 10, 0, 1.0);
+                            return true;
+                        }
+                    }
+                    return false;
+                }));
+        this.addWidget(contentsC);
+
+        LandmarkFocusController.Continent searchC = this.landmarks.addContinent(LandmarkFocusController.ContinentSpec
+                .of(() -> new ScreenRectangle(this.leftColX, this.leftSearchY, this.leftColWidth, SEARCH_ROW_HEIGHT))
+                .title(() -> Component.translatable("config_overhauled.mods.narration.continent.search"))
+                .countries(() -> java.util.Arrays.asList(this.collapseAllButton, this.searchBox, this.clearSearchButton)));
+        this.addWidget(searchC);
+
+        LandmarkFocusController.Continent footerC = this.landmarks.addContinent(LandmarkFocusController.ContinentSpec
+                .of(() -> new ScreenRectangle(this.openTargetButton.getX(), this.openTargetButton.getY(),
+                        (this.doneButton.getX() + this.doneButton.getWidth()) - this.openTargetButton.getX(), 20))
+                .title(() -> Component.translatable("config_overhauled.mods.narration.continent.footer"))
+                .countries(() -> java.util.Arrays.asList(this.openTargetButton, this.doneButton, this.snowToggleButton)));
+        this.addWidget(footerC);
+    }
+
+    private @Nullable Component getSelectedTitleComponent() {
+        if (this.selected == null) {
+            return null;
+        }
+        if (this.selected.kind() == SelectionKind.INTRODUCTION) {
+            return Component.translatable("config_overhauled.landing.introduction_title");
+        }
+        if (this.selected.category() != null) {
+            return ConfigTranslationHelper.translateCategory(this.selected.category());
+        }
+        return ConfigTranslationHelper.translateContainer(this.selected.container());
     }
 
     private void updateSelectionBoundWidgets() {
@@ -1122,6 +1231,16 @@ public class DefaultConfigLandingScreen extends Screen {
                 return true;
             }
         }
+        if (this.getFocused() == this.searchBox
+                && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
+            this.searchBox.setFocused(false);
+            this.setFocused(this.navListFocusGroup);
+            this.triggerImmediateNarration(true);
+            return true;
+        }
+        if (this.landmarks != null && this.landmarks.handleKeyPressed(this, event, this.searchBox)) {
+            return true;
+        }
         return super.keyPressed(event);
     }
 
@@ -1321,6 +1440,17 @@ public class DefaultConfigLandingScreen extends Screen {
         this.renderHeaderPanel(guiGraphics, bgMouseX, bgMouseY);
         this.renderLeftNavigationPanel(guiGraphics, bgMouseX, bgMouseY);
         this.renderRightManifestPanel(guiGraphics, mouseX, mouseY);
+        FestiveSnowOverlay.extractSnow(guiGraphics, this.width, this.height);
+
+        if (this.landmarks != null) {
+            for (LandmarkFocusController.Continent c : this.landmarks.continents()) {
+                if (c.isFocused()) {
+                    ScreenRectangle rect = c.getRectangle();
+                    guiGraphics.outline(rect.left() - 1, rect.top() - 1, rect.width() + 2, rect.height() + 2, Constants.Gui.COLOR_FOCUS_OUTLINE);
+                    break;
+                }
+            }
+        }
 
         // Collapse-all button tooltip (with right-click hint for individual configs)
         if (!mentionPopupOpen && this.collapseAllButton != null && this.collapseAllButton.active
@@ -1943,7 +2073,18 @@ public class DefaultConfigLandingScreen extends Screen {
                 return false;
             }
             int key = event.key();
-            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER || key == InputConstants.KEY_SPACE) {
+            // Space = stationary UI mutation (collapse/expand parent config)
+            if (key == InputConstants.KEY_SPACE) {
+                if (!this.item.isCategory() && this.item.hasChildren()) {
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
+                    DefaultConfigLandingScreen.this.toggleConfigCollapsed(this.item.container());
+                    DefaultConfigLandingScreen.this.triggerImmediateNarration(true);
+                    return true;
+                }
+                return false;
+            }
+            // Enter = focus-consuming mutation (open config / category screen)
+            if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
                 ConfigNavigationTarget target = this.item.navigationTarget();
                 if (target.isAvailable(DefaultConfigLandingScreen.this.isIngame())) {
                     Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
@@ -1969,26 +2110,11 @@ public class DefaultConfigLandingScreen extends Screen {
                 }
                 return true;
             }
-            if (key == InputConstants.KEY_LEFT) {
-                if (!this.item.isCategory() && this.item.hasChildren() && !this.item.collapsed()) {
-                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
-                    DefaultConfigLandingScreen.this.toggleConfigCollapsed(this.item.container());
-                    DefaultConfigLandingScreen.this.triggerImmediateNarration(true);
-                    return true;
-                }
-                if (this.item.isCategory()) {
-                    NavRowWidget parentRow = DefaultConfigLandingScreen.this.navListFocusGroup.findContainerRow(this.item.container());
-                    if (parentRow != null) {
-                        DefaultConfigLandingScreen.this.navListFocusGroup.setFocused(parentRow);
-                        DefaultConfigLandingScreen.this.triggerImmediateNarration(true);
-                        return true;
-                    }
-                }
-            }
-            if (key == InputConstants.KEY_RIGHT) {
-                if (!this.item.isCategory() && this.item.hasChildren() && this.item.collapsed()) {
-                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
-                    DefaultConfigLandingScreen.this.toggleConfigCollapsed(this.item.container());
+            // Arrow keys only move focus; never mutate UI collapse state
+            if (key == InputConstants.KEY_LEFT && this.item.isCategory()) {
+                NavRowWidget parentRow = DefaultConfigLandingScreen.this.navListFocusGroup.findContainerRow(this.item.container());
+                if (parentRow != null) {
+                    DefaultConfigLandingScreen.this.navListFocusGroup.setFocused(parentRow);
                     DefaultConfigLandingScreen.this.triggerImmediateNarration(true);
                     return true;
                 }

@@ -1,25 +1,70 @@
 package johnsmith.configoverhauled.client.event;
 
 import johnsmith.configoverhauled.Constants;
+import johnsmith.configoverhauled.impl.client.mods.ModsScreenCoordinator;
+import johnsmith.configoverhauled.impl.client.mods.drop.SessionDropLog;
 import johnsmith.configoverhauled.impl.command.AbstractDataGenCommand;
 import johnsmith.configoverhauled.impl.command.ConfigDumpCommand;
 import johnsmith.configoverhauled.impl.command.ConfigLangGenCommand;
 import johnsmith.configoverhauled.impl.network.client.ClientEventHandler;
 
 import net.minecraft.client.Minecraft;
-
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.BooleanArgument;
 import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
 
 @EventBusSubscriber(modid = Constants.MOD_ID, value = Dist.CLIENT)
 public class NeoForgeClientEvents {
+
+    @SubscribeEvent
+    public static void onScreenOpening(ScreenEvent.Opening event) {
+        Screen newScreen = event.getNewScreen();
+        Screen current = event.getCurrentScreen();
+
+        if (newScreen instanceof TitleScreen || newScreen instanceof PauseScreen) {
+            ModsScreenCoordinator.endSession();
+            ModsScreenCoordinator.recordPotentialSessionParent(newScreen);
+            return;
+        }
+
+        ModsScreenCoordinator.recordPotentialSessionParent(current);
+
+        if (ModsScreenCoordinator.shouldInterceptNativeOpen(newScreen)) {
+            event.setNewScreen(ModsScreenCoordinator.createCoModsScreen(current));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onScreenInitPost(ScreenEvent.Init.Post event) {
+        Screen screen = event.getScreen();
+        if (screen instanceof TitleScreen && SessionDropLog.shouldRemindOnQuit()) {
+            String quitLabel = Component.translatable("menu.quit").getString();
+            for (GuiEventListener listener : event.getListenersList()) {
+                if (listener instanceof Button btn && btn.getMessage().getString().equals(quitLabel)) {
+                    event.removeListener(btn);
+                    event.addListener(ModsScreenCoordinator.createQuitReminderButton(screen, btn));
+                    break;
+                }
+            }
+        }
+        if (ModsScreenCoordinator.shouldInjectSwapButtonOnNative(screen)) {
+            ModsScreenCoordinator.resolveAndBeginSession(ModsScreenCoordinator.getSessionParent());
+            event.addListener(ModsScreenCoordinator.createNativeSwapButton(screen.width, screen.height));
+        }
+    }
 
     @SubscribeEvent
     public static void onClientDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
