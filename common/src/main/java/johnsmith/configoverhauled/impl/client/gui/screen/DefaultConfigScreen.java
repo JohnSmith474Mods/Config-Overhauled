@@ -13,6 +13,7 @@ import johnsmith.configoverhauled.api.client.gui.registry.WidgetRegistry;
 import johnsmith.configoverhauled.api.client.gui.screen.ConfigScreen;
 import johnsmith.configoverhauled.api.data.ConfigScope;
 import johnsmith.configoverhauled.impl.client.gui.ConfigTranslationHelper;
+import johnsmith.configoverhauled.impl.client.gui.FestiveSnowOverlay;
 import johnsmith.configoverhauled.impl.client.gui.manifest.ConfigNavigationTarget;
 import johnsmith.configoverhauled.impl.client.gui.popup.ConfirmPopup;
 import johnsmith.configoverhauled.impl.client.gui.popup.UnsavedChangesPopup;
@@ -245,6 +246,11 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
             this.layout.addToFooter(footerColumn);
             this.layout.setFooterHeight(58);
             this.layout.visitWidgets(this::addRenderableWidget);
+
+            Button snowToggle = FestiveSnowOverlay.createToggleButton(this.width, this.height, false);
+            if (snowToggle != null) {
+                this.addRenderableWidget(snowToggle);
+            }
 
             if (!availableCategories.isEmpty()) {
                 this.tabNavigationBar.selectTab(initialTabIndex, false);

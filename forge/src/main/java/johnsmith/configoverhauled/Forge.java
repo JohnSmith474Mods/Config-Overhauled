@@ -1,11 +1,13 @@
 package johnsmith.configoverhauled;
 
 import johnsmith.configoverhauled.client.event.ForgeClientEvents;
+import johnsmith.configoverhauled.client.mods.ForgeModsScreenHooks;
 import johnsmith.configoverhauled.event.ForgeGameEvents;
 import johnsmith.configoverhauled.network.ForgeNetworkRegistration;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
+import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
@@ -32,6 +34,8 @@ public class Forge {
             ClientPlayerNetworkEvent.LoggingOut.BUS.addListener(ForgeClientEvents::onClientDisconnect);
             GameShuttingDownEvent.BUS.addListener(ForgeClientEvents::onClientStopping);
             RegisterClientCommandsEvent.BUS.addListener(ForgeClientEvents::onClientCommands);
+            ScreenEvent.Opening.BUS.addListener(ForgeModsScreenHooks::onScreenOpening);
+            ScreenEvent.Init.Post.BUS.addListener(ForgeModsScreenHooks::onScreenInitPost);
         }
 
         PlayerEvent.PlayerLoggedInEvent.BUS.addListener(ForgeGameEvents::onPlayerJoin);
