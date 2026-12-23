@@ -62,7 +62,7 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
     private final ConfigContainer container;
     private @Nullable ConfigNavigationTarget pendingTarget;
     private final TabManager tabManager = new TabManager(this::addRenderableWidget, this::removeWidget);
-    public final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this);
+    private HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this);
 
     private TabNavigationBar tabNavigationBar;
     private final List<ConfigTab> tabs = new ArrayList<>();
@@ -138,6 +138,8 @@ public class DefaultConfigScreen extends AbstractConfigScreen implements ConfigS
     protected void init() {
         this.disposeTabs();
         this.tabsDisposed = false;
+        this.layout = new HeaderAndFooterLayout(this);
+        this.layout.setHeaderHeight(24);
         String preservedSearch = this.searchBox != null ? this.searchBox.getValue() : "";
         double scrollToRestore = this.preservedScrollAmount;
         this.preservedScrollAmount = 0.0;
